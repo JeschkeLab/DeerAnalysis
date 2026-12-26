@@ -2,7 +2,7 @@ import numpy as np
 from scipy.optimize import curve_fit
 import deerlab as dl
 import matplotlib.pyplot as plt
-from deeranalysis.utils.deerlab_options import experiment_type_options
+from deeranalysis.utils.deerlab_options import background_only_model, experiment_info, get_experiment_option
 from scipy.integrate import cumulative_trapezoid
 import logging
 import importlib
@@ -24,7 +24,7 @@ def apply_model_overrides(model, overrides):
         param = getattr(model, param_name)
         if not hasattr(param, 'set'):
             continue
-        lb, ub, par0 = param_data.get('lb'), param_data.get('ub'), param_data.get('par0')
+        lb, ub, par0 = (None if param_data.get(k) is None else float(param_data[k]) for k in ('lb', 'ub', 'par0'))
         if lb is not None and ub is not None:
             param.set(lb=lb, ub=ub)
         elif lb is not None:
@@ -170,16 +170,11 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
 
     if 't' in dataset.coords: # If the dataset is a xarray and has sequence data
         t = dataset['t'].data
-        if 'seq_name' in dataset.attrs:
-            exp_type = dataset.attrs['seq_name']
-            exp_opt = next((e for e in experiment_type_options if e['value'] == exp_type), None)
-            if exp_opt is not None:
-                delays = {d: dataset.attrs[d] / 1e3 for d in exp_opt['delays']}
-                tau1 = delays.get('tau1')
-                tau2 = delays.get('tau2')
-                tau3 = delays.get('tau3')
     else:
         raise ValueError("Time axis 't' not found in dataset coordinates. Please ensure the dataset has a time coordinate named 't'.")
+
+    exp_opt = get_experiment_option(dataset, default=exp_type)
+    exp_type = exp_opt['value']
     
 
     # Find mask if needed
@@ -219,7 +214,7 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
 
     if verbosity > 1:
         print(f"Experiment type: {exp_type}, pathways: {pathways}")
-        print(f"Experimental Parameters set to: tau1 {tau1:.2f} us \t tau2 {tau2:.2f} us")
+        print("Experimental Parameters set to: " + " \t ".join(f"{d} {dataset.attrs[d]/1e3:.2f} us" for d in exp_opt['delays']))
 
     if "pulselength" in kwargs:
         pulselength = kwargs.pop("pulselength")/1e3
@@ -233,22 +228,7 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
     else:
         pulselength = 16/1e3
         
-    if exp_type == "4pDEER":
-        experimentInfo = dl.ex_4pdeer(tau1=tau1,tau2=tau2,pathways=pathways,pulselength=pulselength)
-    elif exp_type == "5pDEER":
-        experimentInfo = dl.ex_fwd5pdeer(tau1=tau1,tau2=tau2,tau3=tau3,pathways=pathways,pulselength=pulselength)
-    elif exp_type == "3pDEER":
-        experimentInfo = dl.ex_3pdeer(tau=tau1,pathways=pathways,pulselength=pulselength)
-    elif exp_type == "RIDME":
-        experimentInfo = dl.ex_ridme(tau1=tau1,tau2=tau2,pathways=pathways,pulselength=pulselength)
-    elif exp_type == "SIFTER":
-        experimentInfo = dl.ex_sifter(tau1=tau1,tau2=tau2,pathways=pathways,pulselength=pulselength)
-    elif exp_type == "DQC":
-        experimentInfo = dl.ex_dqc(tau1=tau1,tau2=tau2,tau3=tau3,pathways=pathways,pulselength=pulselength)
-    elif exp_type == "single":
-        experimentInfo = None
-    else:
-        raise ValueError(f"Experiment type {exp_type} not recognized. Please specify a valid experiment type (e.g., '4pDEER', '5pDEER', '3pDEER', 'RIDME', 'SIFTER', 'DQC', 'single').")
+    experimentInfo = experiment_info(exp_opt, dataset, pathways, pulselength=pulselength)
 
     if 'r' in kwargs:
         r = kwargs.pop('r')
@@ -288,32 +268,8 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
             if hasattr(Vmodel, key):
                 getattr(Vmodel, key).set(lb=bounds[key][0], ub=bounds[key][1])
 
-    if 'model_overrides' in kwargs:
-        overrides = kwargs.pop('model_overrides')
-        if overrides:
-            for param_name, param_data in overrides.items():
-                if not hasattr(Vmodel, param_name):
-                    continue
-                param = getattr(Vmodel, param_name)
-                if not hasattr(param, 'set'):
-                    continue
-                lb = float(param_data.get('lb'))
-                ub = float(param_data.get('ub'))
-                par0 = float(param_data.get('par0'))
-                frozen = param_data.get('frozen', False)
-                if lb is not None and ub is not None:
-                    param.set(lb=lb, ub=ub)
-                elif lb is not None:
-                    param.set(lb=lb)
-                elif ub is not None:
-                    param.set(ub=ub)
-                if par0 is not None:
-                    param.set(par0=par0)
-                if frozen:
-                    param.freeze(par0 if par0 is not None else param.par0)
-                else:
-                    param.unfreeze()
-            
+    if overrides := kwargs.pop('model_overrides', None):
+        apply_model_overrides(Vmodel, overrides)
 
     if compactness:
         compactness_penalty = dl.dipolarpenalty(model, r, 'compactness', 'icc')
@@ -456,9 +412,12 @@ def background_func(t, fit):
     return scale * prod
 
 
-def deerlab_background_only(dataset, bg_model=dl.bg_hom3d,  verbosity=0, **kwargs):
+def deerlab_background_only(dataset, bg_model=dl.bg_hom3d, pathways=None, verbosity=0, **kwargs):
+    """
+    Fit a signal without any intramolecular contribution, using the same pathways and refocusing times as a full fit.
 
-
+    If pathways is None, pathway 1 and the recommended pathways of the experiment are used.
+    """
     Vexp:np.ndarray = dataset.data 
     t = dataset['t'].data
 
@@ -481,8 +440,7 @@ def deerlab_background_only(dataset, bg_model=dl.bg_hom3d,  verbosity=0, **kwarg
         if key not in kwargs:
             kwargs[key] = defualt_fit_params[key]
 
-    # Build background Vmodel
-    Vmodel = bg_model
+    Vmodel, pathways = background_only_model(dataset, bg_model, pathways)
 
 
     if 'bounds' in kwargs:
@@ -491,31 +449,8 @@ def deerlab_background_only(dataset, bg_model=dl.bg_hom3d,  verbosity=0, **kwarg
             if hasattr(Vmodel, key):
                 getattr(Vmodel, key).set(lb=bounds[key][0], ub=bounds[key][1])
 
-    if 'model_overrides' in kwargs:
-        overrides = kwargs.pop('model_overrides')
-        if overrides:
-            for param_name, param_data in overrides.items():
-                if not hasattr(Vmodel, param_name):
-                    continue
-                param = getattr(Vmodel, param_name)
-                if not hasattr(param, 'set'):
-                    continue
-                lb = param_data.get('lb')
-                ub = param_data.get('ub')
-                par0 = param_data.get('par0')
-                frozen = param_data.get('frozen', False)
-                if lb is not None and ub is not None:
-                    param.set(lb=lb, ub=ub)
-                elif lb is not None:
-                    param.set(lb=lb)
-                elif ub is not None:
-                    param.set(ub=ub)
-                if par0 is not None:
-                    param.set(par0=par0)
-                if frozen:
-                    param.freeze(par0 if par0 is not None else param.par0)
-                else:
-                    param.unfreeze()
+    if overrides := kwargs.pop('model_overrides', None):
+        apply_model_overrides(Vmodel, overrides)
 
     # Cleanup extra args
     extra_args = ['bg_model']
@@ -537,7 +472,9 @@ def deerlab_background_only(dataset, bg_model=dl.bg_hom3d,  verbosity=0, **kwarg
     fit.Vexp = Vexp
     fit.t = t
     fit.mask = mask
-    fit.pathways = None
+    fit.Vmodel = Vmodel
+    fit.pathways = None  # there are no dipolar pathways to plot
+    fit.bg_pathways = pathways
     fit.background = fit.model
 
     return fit

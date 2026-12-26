@@ -14,14 +14,60 @@ regparam_options = [
 ]
 
 experiment_type_options = [
-     {"label": "Single Pathway", "value": "single", "max_pathways": 1, "delays": [], 'link': None},
-    {"label": "4-pulse DEER", "value": "4pDEER", "max_pathways": 4, "delays": ['tau1', 'tau2']},
-    {"label": "3-pulse DEER", "value": "3pDEER", "max_pathways": 3, "delays": ['tau1']},
-    {"label": "5-pulse DEER", "value": "5pDEER", "max_pathways": 5, "delays": ['tau1', 'tau2', 'tau3']},
-    {"label": "RIDME", "value": "RIDME","max_pathways": 4, "delays": ['tau1', 'tau2']},
-    {"label": "SIFTER", "value": "SIFTER","max_pathways": 3, "delays": ['tau1', 'tau2']},
-    {"label": "DQC", "value": "DQC","max_pathways": 3, "delays": ['tau1', 'tau2', 'tau3']},
+    {"label": "Single Pathway", "value": "single", "max_pathways": 1, "delays": [], 'link': None},
+    {"label": "4-pulse DEER", "value": "4pDEER", "model": "ex_4pdeer", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "3-pulse DEER", "value": "3pDEER", "model": "ex_3pdeer", "max_pathways": 2, "delays": ['tau1']},
+    {"label": "5-pulse DEER", "value": "5pDEER", "model": "ex_fwd5pdeer", "max_pathways": 5, "recommended_pathways": [5], "delays": ['tau1', 'tau2', 'tau3']},
+    {"label": "RIDME", "value": "RIDME", "model": "ex_ridme", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "SIFTER", "value": "SIFTER", "model": "ex_sifter", "max_pathways": 3, "delays": ['tau1', 'tau2']},
+    {"label": "DQC", "value": "DQC", "model": "ex_dqc", "max_pathways": 3, "delays": ['tau1', 'tau2', 'tau3']},
     ]
+
+def get_experiment_option(dataset, default='single'):
+    """The experiment_type_options entry of a dataset, or that of the default type if it does not have a type."""
+    exp_type = dataset.attrs.get('seq_name') or dataset.attrs.get('exp_type') or default
+    for option in experiment_type_options:
+        if option['value'] == exp_type:
+            return option
+    raise ValueError(f"Experiment type {exp_type} not recognized. Please specify a valid experiment type ({', '.join(o['value'] for o in experiment_type_options)}).")
+
+
+def dataset_pathways(dataset, pathways):
+    """The subset of the selected pathways which exist for the experiment of a dataset."""
+    option = get_experiment_option(dataset)
+    if option['max_pathways'] == 1:
+        return [1]
+    valid = [int(p) for p in pathways if p <= option['max_pathways']]
+    if not valid:
+        raise ValueError(f"None of the selected pathways {list(pathways)} exist for {option['label']}. Please also select one of pathways 1-{option['max_pathways']}.")
+    return valid
+
+
+def experiment_info(option, dataset, pathways, **kwargs):
+    """The DeerLab experiment of a dataset, using its delays (in ns), or None for single-pathway data."""
+    if 'model' not in option:
+        return None
+    delays = [dataset.attrs[d] / 1e3 for d in option['delays']]
+    return getattr(dl, option['model'])(*delays, pathways=pathways, **kwargs)
+
+
+def background_only_model(dataset, bg_model, pathways=None):
+    """
+    Model of a signal with only a background, which decays from the refocusing time of each pathway.
+
+    Returns the model and the pathways it uses. By default these are pathway 1 and the experiment's recommended ones.
+    """
+    option = get_experiment_option(dataset)
+    pathways = dataset_pathways(dataset, pathways or [1, *option.get('recommended_pathways', [])])
+    model = dl.dipolarbackgroundmodel(experiment_info(option, dataset, pathways), bg_model)
+    if 'model' not in option:
+        model.reftime.freeze(0)  # unknown without an experiment, and can't be told apart from the signal's scale
+    if 'lam' not in bg_model.signature:
+        for name in model.signature:
+            if name == 'mod' or name.startswith('lam'):
+                getattr(model, name).freeze(0)  # has no effect on these backgrounds other than scaling the signal
+    return model, pathways
+
 
 background_models = [
     {'label': 'None', 'value': 'none'},
@@ -443,7 +489,7 @@ def fit_to_dict(fit,background_only=False):
             else:
                 output['background'] = None
             if background_only:
-                output['pathways'] = None
+                output['pathways'] = fit.bg_pathways
             else:
                 output['pathways'] = fit.Vmodel.pathways
         else:
@@ -548,6 +594,30 @@ def _safe_float(val):
         return None
 
 
+def model_params_to_dict(model, existing_overrides=None):
+    """
+    Serialisable dict of the scalar parameters of a DeerLab model, for the model edit modal.
+
+    Values in existing_overrides are kept for the parameters which the model still has.
+    """
+    params = {}
+    for name in model.signature:
+        param = getattr(model, name, None)
+        if name in ('t', 'P') or not hasattr(param, 'par0'):
+            continue
+        params[name] = {
+            'par0': _safe_float(param.par0),
+            'lb': _safe_float(param.lb),
+            'ub': _safe_float(param.ub),
+            'frozen': bool(param.frozen),
+            'description': str(param.description or ''),
+            'unit': str(param.unit or ''),
+        }
+        override = (existing_overrides or {}).get(name, {})
+        params[name].update({k: override[k] for k in ('par0', 'lb', 'ub', 'frozen') if override.get(k) is not None})
+    return params
+
+
 def build_model_data(dataset, bg_model_name, pathways, r_range,
                      p_model_name=None, existing_overrides=None, p_model=None):
     """
@@ -561,8 +631,8 @@ def build_model_data(dataset, bg_model_name, pathways, r_range,
         DeerLab background model name (e.g. ``'bg_hom3d'``) or ``'none'``.
     pathways : list of int
         Pathway indices to include.
-    r_range : list of float
-        [r_min, r_max] in nm.
+    r_range : list of float or None
+        [r_min, r_max] in nm. ``None`` → background-only fit.
     p_model_name : str or None
         DeerLab distance-distribution model name (e.g. ``'dd_gauss'``).
         ``None`` → non-parametric (model-free) fit.
@@ -583,61 +653,15 @@ def build_model_data(dataset, bg_model_name, pathways, r_range,
 
     if r_range is not None:
         r = np.linspace(r_range[0], r_range[1], 100)
-    attrs = dataset.attrs
-    seq_name = attrs.get('seq_name', '')
 
-    if pathways is None and r_range is None: # background only
+    if r_range is None: # background only
         if bg_model_name is None or bg_model_name == 'none':
             raise ValueError("Background model must be specified for background-only fits.")
-        bg_model = getattr(dl, bg_model_name, None)
-        Vmodel = bg_model
-        exp_type='background'
+        Vmodel, pathways = background_only_model(dataset, getattr(dl, bg_model_name), pathways)
     else:
-        if seq_name == '5pDEER':
-            exp_type = '5pDEER'
-            tau1 = attrs['tau1'] / 1e3
-            tau2 = attrs['tau2'] / 1e3
-            tau3 = attrs['tau3'] / 1e3
-            pathways = [p for p in pathways if p <= 5]
-            exp_info = dl.ex_fwd5pdeer(tau1, tau2, tau3, pathways=pathways)
-        elif seq_name == '3pDEER':
-            exp_type = '3pDEER'
-            tau1 = attrs['tau1'] / 1e3
-            pathways = [p for p in pathways if p <= 2]
-            exp_info = dl.ex_3pdeer(tau=tau1, pathways=pathways)
-        elif seq_name == '4pDEER':
-            # Default / 4pDEER
-            exp_type = '4pDEER'
-            tau1 = attrs.get('tau1', 400) / 1e3
-            tau2 = attrs.get('tau2', 2400) / 1e3
-            pathways = [p for p in pathways if p <= 4]
-            exp_info = dl.ex_4pdeer(tau1, tau2, pathways=pathways)
-        elif seq_name == 'single':
-            exp_type = 'single'
-            exp_info = None
-        elif seq_name == 'RIDME':
-            exp_type = 'RIDME'
-            tau1 = attrs['tau1'] / 1e3
-            tau2 = attrs['tau2'] / 1e3 
-            pathways = [p for p in pathways if p <= 2]
-            exp_info = dl.ex_ridme(tau1=tau1, tau2=tau2, pathways=pathways)
-        elif seq_name == 'DQC':
-            exp_type = 'DQC'
-            tau1 = attrs['tau1'] / 1e3
-            tau2 = attrs['tau2'] / 1e3 
-            tau3 = attrs['tau3'] / 1e3 
-            pathways = [p for p in pathways if p <= 2]
-            exp_info = dl.ex_dqc(tau1=tau1, tau2=tau2, tau3=tau3, pathways=pathways)
-        elif seq_name == 'SIFTER':
-            exp_type = 'SIFTER'
-            tau1 = attrs['tau1'] / 1e3
-            tau2 = attrs['tau2'] / 1e3 
-            pathways = [p for p in pathways if p <= 2]
-            exp_info = dl.ex_sifter(tau=tau1, tau2=tau2, pathways=pathways)
-        else:
-            raise ValueError(f"Could not determine experiment type from dataset attributes. seq_name: {seq_name}, required tau values: {['tau1', 'tau2', 'tau3']}")
+        pathways = dataset_pathways(dataset, pathways)
+        exp_info = experiment_info(get_experiment_option(dataset), dataset, pathways)
 
-            
         bg_model = (
             getattr(dl, bg_model_name, None)
             if bg_model_name and bg_model_name != 'none'
@@ -649,40 +673,19 @@ def build_model_data(dataset, bg_model_name, pathways, r_range,
         Vmodel = dl.dipolarmodel(t, r, experiment=exp_info,
                                 Bmodel=bg_model, Pmodel=p_model)
 
-    params_dict = {}
-    for name in Vmodel.signature:
-        if name in ('t', 'P'):
-            continue
-        try:
-            param = getattr(Vmodel, name)
-            if not hasattr(param, 'par0'):
-                continue
-            params_dict[name] = {
-                'par0': _safe_float(param.par0),
-                'lb': _safe_float(param.lb),
-                'ub': _safe_float(param.ub),
-                'frozen': bool(param.frozen),
-                'description': str(param.description) if param.description else '',
-                'unit': str(param.unit) if param.unit else '',
-            }
-        except Exception as e:
-            print(f"Warning: could not serialise param {name}: {e}")
-
-    # Preserve user overrides for parameters that still exist in the new model
-    if existing_overrides:
-        for name, override in existing_overrides.items():
-            if name in params_dict:
-                for key in ('par0', 'lb', 'ub', 'frozen'):
-                    if key in override and override[key] is not None:
-                        params_dict[name][key] = override[key]
-
     return {
-        'params': params_dict,
-        'exp_type': exp_type,
+        'params': model_params_to_dict(Vmodel, existing_overrides),
+        'exp_type': get_experiment_option(dataset)['value'],
         'bg_model': bg_model_name,
         'p_model': p_model_name,
         'pathways': pathways,
     }
+
+
+def has_lcurve(fitresult):
+    """Whether a fit searched for its regularization parameter. Background, parametric and fixed-value fits do not."""
+    stats = getattr(fitresult, 'regparam_stats', None)
+    return bool(stats) and len(stats['alphas_evaled']) > 0
 
 
 def plotly_lcurve(fitresult=None, orientation='h'):
@@ -705,7 +708,7 @@ def plotly_lcurve(fitresult=None, orientation='h'):
         fig.update_xaxes(title_text=r"||Kx - y||₂ (Residual Norm)", type='log', row=2, col=1)
         fig.update_yaxes(title_text=r"||Lx||₂ (Solution Norm)", type='log', row=2, col=1)
 
-    if fitresult is None or not hasattr(fitresult, 'regparam_stats'):
+    if not has_lcurve(fitresult):
         return fig
     
     alphas = fitresult.regparam_stats['alphas_evaled'][1:]

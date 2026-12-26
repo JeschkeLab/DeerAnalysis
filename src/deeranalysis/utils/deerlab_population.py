@@ -6,6 +6,7 @@ import numpy as np
 
 from deeranalysis.utils.deerlab_normal import apply_model_overrides
 from deeranalysis.utils.deerlab_global import create_Vmodel
+from deeranalysis.utils.deerlab_options import dataset_pathways, model_params_to_dict
 
 def _create_multi_pop_model_func(model, n_pops):
     # Build new param names for n_pops populations
@@ -225,7 +226,6 @@ def build_population_model_data(datasets, bg_model_name, pathways,
     (lam1_1, conc_2, fracA_3, …) appear alongside the shared global ones
     (meanA, stdA, …).
     """
-    from deeranalysis.utils.deerlab_options import _safe_float
 
     r = np.linspace(1.5,6, 100)
     base_model = getattr(dl, dd_model_name, dl.dd_gauss)
@@ -244,39 +244,13 @@ def build_population_model_data(datasets, bg_model_name, pathways,
         links_args[f"std{chr(ord('A') + i)}"] = [f"std{chr(ord('A') + i)}_{j+1}" for j in range(Nsignals)]
     global_model = dl.link(global_model, **links_args)
 
-    params_dict = {}
-    for name in global_model.signature:
-        if name in ('t', 'P'):
-            continue
-        try:
-            param = getattr(global_model, name)
-            if not hasattr(param, 'par0'):
-                continue
-            params_dict[name] = {
-                'par0': _safe_float(param.par0),
-                'lb': _safe_float(param.lb),
-                'ub': _safe_float(param.ub),
-                'frozen': bool(param.frozen),
-                'description': str(param.description) if param.description else '',
-                'unit': str(param.unit) if param.unit else '',
-            }
-        except Exception as e:
-            print(f"Warning: could not serialise param {name}: {e}")
-
-    if existing_overrides:
-        for name, override in existing_overrides.items():
-            if name in params_dict:
-                for key in ('par0', 'lb', 'ub', 'frozen'):
-                    if key in override and override[key] is not None:
-                        params_dict[name][key] = override[key]
-
     # Detect which experiment type the first dataset is
     ds0 = datasets[0]
     attrs = ds0.attrs
     seq_name = attrs.get('seq_name', attrs.get('exp_type', '4pDEER'))
 
     return {
-        'params': params_dict,
+        'params': model_params_to_dict(global_model, existing_overrides),
         'exp_type': seq_name,
         'bg_model': bg_model_name,
         'p_model': dd_model_name,
@@ -485,7 +459,7 @@ def deerlab_population_fitting(datasets, model=dl.dd_gauss, n_pops=2, bg_model=d
     fit.Vexp = Vs
     fit.t = ts
     fit.Vmodel = global_model
-    fit.pathways = [pathways for i in range(Nsignals)]
+    fit.pathways = [dataset_pathways(ds, pathways) for ds in datasets]
 
     for i in range(len(fit.stats)):
         suffix = f'_{i+1}'

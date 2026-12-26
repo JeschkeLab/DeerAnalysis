@@ -8,64 +8,26 @@ import numpy as np
 import re
 
 from deeranalysis.utils.deerlab_normal import apply_model_overrides
+from deeranalysis.utils.deerlab_options import dataset_pathways, experiment_info, get_experiment_option, model_params_to_dict
+
+
+def _mod_depth_links(global_model):
+    """
+    Links for a shared modulation depth. Datasets fitted with a single pathway have a 'mod' parameter and the
+    others one 'lam' per pathway, so only parameters which are present in several datasets are linked.
+    """
+    links = {}
+    for param in global_model.signature:
+        if match := re.fullmatch(r'(mod|lam\d+)_\d+', param):
+            links.setdefault(match.group(1), []).append(param)
+    return {name: params for name, params in links.items() if len(params) > 1}
+
 
 def create_Vmodel(dataset,t,r,Pmodel=None,Bmodel=dl.bg_hom3d, pathways=[1]):
-
-    pathways = np.array(pathways)
-
-
-    if 'exp_type' in dataset.attrs:
-        exp_name = dataset.attrs['exp_type']
-    elif 'seq_name' in dataset.attrs:
-        exp_name = dataset.attrs['seq_name']
-    else:
-        exp_name = None
-    
-    if exp_name is None:
-        Vmodel = dl.dipolarmodel(t, r, Pmodel)
-
-    elif exp_name == '4pDEER':
-        tau1 = dataset.attrs['tau1']/1e3
-        tau2 = dataset.attrs['tau2']/1e3
-        experiment_info= dl.ex_4pdeer(tau1, tau2,pathways=pathways[pathways<5])
-        Vmodel = dl.dipolarmodel(t, r, Pmodel,Bmodel=Bmodel, experiment=experiment_info)
-    
-    elif exp_name == '3pDEER':
-        tau1 = dataset.attrs['tau1']/1e3
-        experiment_info= dl.ex_3pdeer(tau1,pathways=pathways[pathways<3])
-        Vmodel = dl.dipolarmodel(t, r, Pmodel,Bmodel=Bmodel, experiment=experiment_info)
-    elif exp_name == 'single':
-        Vmodel = dl.dipolarmodel(t, r, Pmodel,Bmodel=Bmodel)
-    
-    elif exp_name ==  '5pDEER':
-        tau1 = dataset.attrs['tau1']/1e3
-        tau2 = dataset.attrs['tau2']/1e3
-        tau3 = dataset.attrs['tau3']/1e3
-        experiment_info= dl.ex_5pdeer(tau1, tau2, tau3,pathways=pathways[pathways<9])
-        Vmodel = dl.dipolarmodel(t, r, Pmodel,Bmodel=Bmodel, experiment=experiment_info)
-    
-    elif exp_name == 'RIDME':
-        tau1 = dataset.attrs['tau1']/1e3
-        tau2 = dataset.attrs['tau2']/1e3
-        experiment_info= dl.ex_ridme(tau1,tau2,pathways=pathways[pathways<5])
-        Vmodel = dl.dipolarmodel(t, r, Pmodel,Bmodel=Bmodel, experiment=experiment_info)
-    
-    elif exp_name == 'SIFTER':
-        tau1 = dataset.attrs['tau1']/1e3
-        tau2 = dataset.attrs['tau2']/1e3
-        experiment_info= dl.ex_sifter(tau1,tau2,pathways=pathways[pathways<5])
-        Vmodel = dl.dipolarmodel(t, r, Pmodel,Bmodel=Bmodel, experiment=experiment_info)
-    elif exp_name == 'DQC':
-        tau1 = dataset.attrs['tau1']/1e3
-        experiment_info= dl.ex_dqc(tau1,pathways=pathways[pathways<3])
-        Vmodel = dl.dipolarmodel(t, r, Pmodel,Bmodel=Bmodel, experiment=experiment_info)
-    else:
-        raise ValueError(f"Unsupported experiment type: {exp_name}. Supported types are '4pDEER', '3pDEER', '5pDEER', 'RIDME', 'SIFTER', and 'DQC'. Please ensure the dataset has the correct 'exp_type' attribute.")
-
-    return Vmodel
+    experiment = experiment_info(get_experiment_option(dataset), dataset, dataset_pathways(dataset, pathways))
+    return dl.dipolarmodel(t, r, Pmodel, Bmodel=Bmodel, experiment=experiment)
 
 def build_global_model_data(datasets,*, bgmodel,linked_params,pathways,existing_overrides=None):
-    from deeranalysis.utils.deerlab_options import _safe_float
     r = np.linspace(1.5,6, 100)
     Nsignals = len(datasets)
     Vmodels = [None]*Nsignals
@@ -84,54 +46,12 @@ def build_global_model_data(datasets,*, bgmodel,linked_params,pathways,existing_
         links_args[f"conc"] = [f"conc_{j+1}" for j in range(len(datasets))]
 
     if 'mod-depth' in linked_params:
-        if 'mod_1' in global_model.signature:
-            links_args[f"mod"] = [f"mod_{j+1}" for j in range(len(datasets))]
-        else:
-            parameters = global_model.signature
-
-            pathway_numbers = [re.findall(r'lam(\d+)', param) for param in parameters]
-            unique_pathway_numbers = set([num for sublist in pathway_numbers for num in sublist])
-
-            for pathway in unique_pathway_numbers:
-                lam_params = [
-                    f'lam{pathway}_{j+1}'
-                    for j in range(Nsignals)
-                    if f'lam{pathway}_{j+1}' in parameters
-                ]
-                if len(lam_params) > 0:
-                    links_args[f'lam{pathway}'] = lam_params
+        links_args.update(_mod_depth_links(global_model))
 
     global_model = dl.link(global_model, **links_args)
 
-    params_dict = {}
-    for name in global_model.signature:
-        if name in ('t', 'P'):
-            continue
-        try:
-            param = getattr(global_model, name)
-            if not hasattr(param, 'par0'):
-                continue
-            params_dict[name] = {
-                'par0': _safe_float(param.par0),
-                'lb': _safe_float(param.lb),
-                'ub': _safe_float(param.ub),
-                'frozen': bool(param.frozen),
-                'description': str(param.description) if param.description else '',
-                'unit': str(param.unit) if param.unit else '',
-            }
-        except Exception as e:
-            print(f"Warning: could not serialise param {name}: {e}")
-
-    if existing_overrides:
-        for name, override in existing_overrides.items():
-            if name in params_dict:
-                for key in ('par0', 'lb', 'ub', 'frozen'):
-                    if key in override and override[key] is not None:
-                        params_dict[name][key] = override[key]
-
-                            
     return {
-        'params': params_dict,
+        'params': model_params_to_dict(global_model, existing_overrides),
         'exp_type': None,
         'bg_model': None,
         'p_model': None,
@@ -216,22 +136,7 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
         links_args[f"conc"] = [f"conc_{j+1}" for j in range(len(datasets))]
 
     if 'mod-depth' in linked_params:
-        if 'mod_1' in global_model.signature:
-            links_args[f"mod"] = [f"mod_{j+1}" for j in range(len(datasets))]
-        else:
-            parameters = global_model.signature
-
-            pathway_numbers = [re.findall(r'lam(\d+)', param) for param in parameters]
-            unique_pathway_numbers = set([num for sublist in pathway_numbers for num in sublist])
-
-            for pathway in unique_pathway_numbers:
-                lam_params = [
-                    f'lam{pathway}_{j+1}'
-                    for j in range(Nsignals)
-                    if f'lam{pathway}_{j+1}' in parameters
-                ]
-                if len(lam_params) > 0:
-                    links_args[f'lam{pathway}'] = lam_params
+        links_args.update(_mod_depth_links(global_model))
 
     global_model = dl.link(global_model, **links_args)
     if model_overrides:
@@ -245,38 +150,19 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     fit.bg_model = bg_model
     fit.Vexp = Vs
     fit.t = ts
-    fit.pathways =  [pathways for i in range(Nsignals)]
+    fit.pathways = [dataset_pathways(ds, pathways) for ds in datasets]
     fit.bg = background_func_global(ts,Vmodels,fit)
     fit.P, fit.PUncert = extract_global_P(fit)
 
-    if 'mod-depth' in linked_params:
-        # Calculate the total modulation depth for each dataset by summing the contributions from all pathways
-        if 'mod' in global_model.signature:
-            lam = getattr(fit, 'mod')
-        else:
-            # sum all lam parameters that match the pattern 'lam{pathway}'
-            lam = 0
-            for key in global_model.signature:
-                if re.match(r'lam\d+', key):
-                    lam += getattr(fit, key)
-    else:
-        lam = []
-        for i in range(Nsignals):
-            p_ways = fit.pathways[i]
-            if len(p_ways) == 1:
-                lam.append(getattr(fit, f'mod_{i+1}'))
-            elif len(p_ways) > 1:
-                lam_i = 0
-                for p in p_ways:
-                    if f'lam{p}' in global_model.signature:
-                        lam_i += getattr(fit, f'lam{p}')
-                    elif f'lam{p}_{i+1}' in global_model.signature:
-                        lam_i += getattr(fit, f'lam{p}_{i+1}')
-                lam.append(lam_i)
-                
+    # Total modulation depth of each dataset, summed over its pathways. Linked parameters have no suffix.
+    lam = []
+    for i, p_ways in enumerate(fit.pathways):
+        names = ['mod'] if len(p_ways) == 1 else [f'lam{p}' for p in p_ways]
+        lam.append(sum(getattr(fit, name if name in global_model.signature else f'{name}_{i+1}') for name in names))
+
     for i in range(len(fit.stats)):
         fit.stats[i]['SNR'] = 1/fit.noiselvl[i]
-        fit.stats[i]['lam'] = lam if isinstance(lam, (int, float)) else lam[i]
+        fit.stats[i]['lam'] = lam[i]
         fit.stats[i]['MNR'] = fit.stats[i]['lam'] / fit.noiselvl[i]
     # fit.stats['SNR'] = 1/fit.noiselvl
 

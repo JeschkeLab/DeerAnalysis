@@ -52,6 +52,8 @@ layout = html.Div([
                 allowDeselect=False,
             ),
             dmc.Space(h=10),
+            fpc.pathway_input(page_id),
+            dmc.Space(h=10),
             dmc.Button("Edit Dipolar Model", id={'type': 'open-model-edit-btn', 'page': page_id}, color="blue", variant='outline', className="mb-2 ms-1", leftSection=DashIconify(icon='material-symbols:edit', width=20)),
             dmc.Space(h=10),
             # dmc.Paper([
@@ -104,10 +106,11 @@ def update_dropdown(pathname):
     Input({'type': 'open-model-edit-btn', 'page': page_id}, 'n_clicks'),
     State({'type': 'dataset-dropdown', 'page': page_id}, 'value'),
     State({'type':'bg-model', 'page': page_id}, 'value'),
+    State({'type': 'pathways-options', 'page': page_id}, 'value'),
     State({'type': 'model-params-store', 'page': page_id}, 'data'),
     prevent_initial_call=True,
 )
-def open_model_edit_modal(n_clicks, dataset_id, bg_model_name, existing_overrides):
+def open_model_edit_modal(n_clicks, dataset_id, bg_model_name, pathways, existing_overrides):
     if not n_clicks or not dataset_id:
         return False, dash.no_update
 
@@ -117,18 +120,19 @@ def open_model_edit_modal(n_clicks, dataset_id, bg_model_name, existing_override
     dataset = dataset.assign_coords(t=dataset.t.values)
     session.close()
 
-    model_data = build_model_data(dataset, bg_model_name, None, None, existing_overrides)
+    pathways_int = [int(p) for p in pathways or []]
+    model_data = build_model_data(dataset, bg_model_name, pathways_int, None, existing_overrides=existing_overrides)
     return True, model_data
 
 @callback(
     Output({'type': 'fit-options', 'page': page_id}, 'data'),
     Input({'type': 'bg-model', 'page': page_id}, 'value'),
-    prevent_initial_call=True
+    Input({'type': 'pathways-options', 'page': page_id}, 'value'),
 )
-def update_fit_options(bg_model_option):
-    print(f"Selected background model: {bg_model_option}")
+def update_fit_options(bg_model_option, pathways_options):
     return {
         'bg_model': bg_model_option,
+        'pathways_options': pathways_options,
     }
 
 
@@ -184,15 +188,16 @@ def invalidate_pending_auto_load(*_args):
 @callback(
     Output({'type': 'fit-name-input', 'page': page_id}, 'value'),
     Output({'type': 'fit-name-auto', 'page': page_id}, 'data'),
-    Input({'type': 'bg_model', 'page': page_id}, 'value'),
+    Input({'type': 'bg-model', 'page': page_id}, 'value'),
+    Input({'type': 'pathways-options', 'page': page_id}, 'value'),
     Input({"type": "bootstrap-toggle", "page": page_id}, 'checked'),
     Input({'type': 'dataset-dropdown', 'page': page_id}, 'value'),
     State({'type': 'fit-name-input', 'page': page_id}, 'value'),
     State({'type': 'fit-name-auto', 'page': page_id}, 'data'),
 )
-def autofill_fit_name(bg_model, bootstrap, dataset_id, current_name, last_auto_name):
+def autofill_fit_name(bg_model, pathways, bootstrap, dataset_id, current_name, last_auto_name):
 
-    fit_name = fpc.create_fit_name('parametric', bg_model, None, False, bootstrap)
+    fit_name = fpc.create_fit_name('background', bg_model, pathways, False, bootstrap)
     if fit_name is not None and dataset_id is not None:
         _, fit_name = fpc.validate_fit_name(fit_name,dataset_id, suggest_new=True)
     
@@ -206,6 +211,7 @@ def autofill_fit_name(bg_model, bootstrap, dataset_id, current_name, last_auto_n
     Output({"type": "download-fit-btn", "page": page_id}, 'disabled', allow_duplicate=True),
     Output({'type': 'fit-plot-showpathways', 'page': page_id}, 'checked', allow_duplicate=True),
     Output({'type': 'bg-model', 'page': page_id}, 'value', allow_duplicate=True),
+    Output({'type': 'pathways-options', 'page': page_id}, 'value', allow_duplicate=True),
     Output({'type': 'model-params-store', 'page': page_id}, 'data', allow_duplicate=True),
     Output({"type": "bootstrap-toggle", "page": page_id}, 'checked', allow_duplicate=True),
     Output({"type": "bootstrap-samples", "page": page_id}, 'value', allow_duplicate=True),
@@ -215,18 +221,18 @@ def autofill_fit_name(bg_model, bootstrap, dataset_id, current_name, last_auto_n
 def load_queued_result(job_id):
     # Dataset dropdown is deliberately not restored — see the note in nonparametric.py's
     # load_queued_result for why (it would trigger plot_dataset and wipe the loaded result).
-    no_update_9 = (dash.no_update,) * 9
+    no_update_10 = (dash.no_update,) * 10
     if not job_id:
-        return no_update_9
+        return no_update_10
     job = get_job(job_id, with_result=True)
     if job is None or job.status != 'done' or not job.result_data:
-        return no_update_9
+        return no_update_10
     fit_dict = job.result_data
     p = job.params or {}
     fo = p.get('fit_options') or {}
     return (
         fit_dict, fit_dict.get('model_description', ''), False, False, False,
-        fo.get('bg_model'), p.get('model_params'), p.get('bootstrap_enabled'), p.get('bootstrap_samples'),
+        fo.get('bg_model'), fo.get('pathways_options') or ['1'], p.get('model_params'), p.get('bootstrap_enabled'), p.get('bootstrap_samples'),
     )
 
 

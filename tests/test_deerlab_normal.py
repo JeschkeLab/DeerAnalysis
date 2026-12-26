@@ -13,7 +13,7 @@ import xarray as xr
 import deerlab as dl
 
 from deeranalysis.utils.deerlab_normal import deerlab_background_only, deerlab_fitting
-from deeranalysis.utils.deerlab_options import background_models
+from deeranalysis.utils.deerlab_options import background_models, build_model_data, experiment_type_options, plotly_lcurve
 from deeranalysis.utils.deerlab_options import fit_to_dict
 
 
@@ -205,7 +205,7 @@ def make_bg_only_dataset(
     t = np.arange(tmin, tau1_us + tau2_us, 0.04)
     model = getattr(dl, bg_model_name)
     params = _bg_sim_params(model, params_override)
-    V = np.real(model(t, **params))
+    V = np.real(model(t - tau1_us, **params))  # refocusing time of pathway 1
     V /= V.max()
     V += noise_level * np.random.RandomState(seed).randn(len(t))
 
@@ -389,6 +389,55 @@ class TestDeerlabFittingBackgroundOnly:
         assert fit_dict['bg_model'] == 'bg_hom3d'
         assert fit_dict['fit_type'] == 'Background'
         assert fit_dict['engine'] == 'DeerLab'
-        assert fit_dict['pathways'] is None
+        assert fit_dict['pathways'] == [1]
         assert 'background' in fit_dict and fit_dict['background'] is not None
         assert 'model' in fit_dict and fit_dict['model'] is None
+
+@pytest.mark.parametrize("exp_type", [e["value"] for e in experiment_type_options])
+def test_every_experiment_type(exp_type):
+    dataset = make_4pdeer_dataset()
+    dataset.attrs.update(seq_name=exp_type, tau3=300)
+    fit = deerlab_fitting(dataset, compactness=False, pathways=[1], verbosity=2)
+    assert hasattr(fit, "reftime")
+
+
+def test_unknown_experiment_type():
+    dataset = make_4pdeer_dataset()
+    dataset.attrs["seq_name"] = "Unknown"
+    with pytest.raises(ValueError, match="not recognized"):
+        deerlab_fitting(dataset)
+
+
+@pytest.mark.parametrize("option", experiment_type_options, ids=lambda o: o["value"])
+def test_model_data_has_every_offered_pathway(option):
+    dataset = make_4pdeer_dataset()
+    dataset.attrs.update(seq_name=option["value"], tau3=300)
+    n = option["max_pathways"]
+    data = build_model_data(dataset, "bg_hom3d", [1, 2, 3, 4, 5], [2, 6])
+    assert data["exp_type"] == option["value"]
+    assert data["pathways"] == list(range(1, n + 1))
+    assert set(data["params"]) >= ({"mod", "reftime"} if n == 1 else {f"lam{i}" for i in range(1, n + 1)})
+
+
+@pytest.mark.parametrize("fitting, n_traces", [
+    (lambda: deerlab_background_only(make_bg_only_dataset("bg_hom3d")), 0),
+    (lambda: deerlab_fitting(make_4pdeer_dataset(), model=dl.dd_gauss, pathways=[1]), 0),
+    (lambda: deerlab_fitting(make_4pdeer_dataset(), compactness=False, pathways=[1], regparam=1.0), 0),
+    (lambda: deerlab_fitting(make_4pdeer_dataset(), compactness=False, pathways=[1]), 4),
+], ids=["background", "parametric", "fixed regparam", "non-parametric"])
+def test_lcurve_only_with_regparam_search(fitting, n_traces):
+    fit = dl.json_loads(dl.json_dumps(fitting()))  # as loaded from the database
+    assert len(plotly_lcurve(fit).data) == n_traces
+
+
+def test_model_overrides():
+    dataset = make_4pdeer_dataset()
+    params = build_model_data(dataset, "bg_hom3d", [1], [2, 6])["params"]
+    # Bounds without a limit are None, and values may be entered as text
+    overrides = {"conc": {**params["conc"], "par0": "60", "frozen": True}, "mod": {"lb": None, "ub": "0.5", "par0": 0.2}}
+    fit = deerlab_fitting(dataset, compactness=False, pathways=[1], model_overrides=overrides)
+    assert fit.conc == 60
+    assert fit.Vmodel.mod.ub == 0.5
+    params = build_model_data(dataset, "bg_hom3d", [1], [2, 6], existing_overrides=overrides)["params"]
+    assert params["conc"]["par0"] == "60" and params["conc"]["frozen"]
+    assert params["mod"]["lb"] == 0
