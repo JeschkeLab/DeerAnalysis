@@ -99,6 +99,7 @@ sidebar_content = dmc.Stack(
         dmc.Text("DeerLab Fitting", size="sm", c="dimmed", fw=500),
 
         # create_nav_link("autoDEER Fit", "/autoDEER", "mdi:auto-fix"),
+        create_nav_link('AutoFit', '/autofit', 'mdi:magic-staff'),
         create_nav_link("Non-Parametric Fit", "/nonparametric", "mdi:chart-bell-curve-cumulative"),
         create_nav_link("Parametric Fit", "/parametric", "mdi:function-variant"),
         create_nav_link("Global Fit", "/global", "mdi:globe"),
