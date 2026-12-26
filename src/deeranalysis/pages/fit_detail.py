@@ -17,7 +17,7 @@ import json
 from deeranalysis.utils.database import get_session, Dataset,check_delays, Fit,fit_global_datasets
 from sqlalchemy.orm import undefer
 from deeranalysis.utils import create_subplot_figure,plotly_deerlab
-from deeranalysis.utils.deerlab_options import plotly_goodness_of_fit, plotly_lcurve, plotly_dipolar_spectrum
+from deeranalysis.utils.deerlab_options import plotly_goodness_of_fit, plotly_lcurve, has_lcurve, plotly_dipolar_spectrum
 from deeranalysis.components.metadata_table import build_metadata_section,build_delays_table, metadata_long_values_model,build_delays_AGgrid,delays_columnDefs
 from deeranalysis.components.download_modal import create_fit_download_modal
 from deeranalysis.utils.deerlab_fitwarnings import warnings_from_dict, count_by_level
@@ -696,7 +696,7 @@ def _fit_pake_plot(fit):
 
 def _fit_lcurve_plot(fit):
     fitresult = _load_fitresult(fit)
-    if fitresult is None or not hasattr(fitresult, 'regparam_stats') or fitresult.regparam_stats is None:
+    if not has_lcurve(fitresult):
         return html.Div()
     fig = plotly_lcurve(fitresult)
     content = dcc.Graph(figure=fig, config={"displayModeBar": False})

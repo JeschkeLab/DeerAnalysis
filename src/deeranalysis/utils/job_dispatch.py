@@ -65,15 +65,8 @@ def run_nonparametric_fit_job(params):
     if len(pathways) == 0:
         if bg_model is None:
             raise ValueError("Please select at least one pathway or a background model.")
-        fit = deerlab_background_only(dataset, bg_model=bg_model, model_overrides=model_params, mask=mask, **_bootstrap_kwargs(params))
-        fit.background = fit.model
-        fit_dict = fit_to_dict(fit, background_only=True)
-        fit_dict["fit_type"] = "background"
-        fit_dict["dist_stats"] = {}
-        fit_dict["gof"] = fit.stats
-        # A background-only fit is made with the background model itself
-        fit_dict["warnings"] = warnings_to_dict(check_fit_results(fit, bg_model))
-        return fit_dict
+        fit_dict = run_background_fit_job({**params, "fit_options": {"bg_model": bg_model_option}})
+        return {**fit_dict, "fit_type": "background", "dist_stats": {}}
 
     fit = deerlab_fitting(dataset, compactness=params.get("compactness", False), model=None, ROI=False,
                            bg_model=bg_model, r=r, pathways=pathways, model_overrides=model_params, mask=mask,
@@ -112,12 +105,13 @@ def run_background_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
     fit_options = params.get("fit_options") or {}
     Bmodel = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
+    pathways = [int(p) for p in (fit_options.get("pathways_options") or [])]
     model_params = params.get("model_params")
 
-    fit = deerlab_background_only(dataset, bg_model=Bmodel, mask=mask, model_overrides=model_params, **_bootstrap_kwargs(params))
+    fit = deerlab_background_only(dataset, bg_model=Bmodel, pathways=pathways, mask=mask, model_overrides=model_params, **_bootstrap_kwargs(params))
     fit_dict = fit_to_dict(fit, background_only=True)
     fit_dict["gof"] = fit.stats
-    fit_dict["warnings"] = warnings_to_dict(check_fit_results(fit, Bmodel))
+    fit_dict["warnings"] = warnings_to_dict(check_fit_results(fit, fit.Vmodel))
     return fit_dict
 
 
@@ -142,6 +136,11 @@ def _calc_population_fractions(fit):
     return output
 
 
+def _all_pathways(fit):
+    """Every pathway used in a multi-dataset fit; these can differ between datasets of different experiments."""
+    return sorted({p for pathways in fit.pathways for p in pathways})
+
+
 def _population_fit_to_dict(fit, n_datasets):
     Prs, PUQs = determine_pop_P(fit.r, fit, fit.Pmodel, n_datasets, fit.n_pops)
     fit.P = Prs
@@ -152,7 +151,7 @@ def _population_fit_to_dict(fit, n_datasets):
         "bg_model": fit.bg_model.name if fit.bg_model else None,
         "dist_model": fit.Pmodel.name if hasattr(fit, "Pmodel") else None,
         "n_pops": fit.n_pops if hasattr(fit, "n_pops") else None,
-        "pathways": fit.pathways[0] if hasattr(fit, "pathways") and fit.pathways else [],
+        "pathways": _all_pathways(fit),
         "r": fit.r.tolist() if fit.r is not None else None,
         "model_description": fit.__str__() if fit is not None else None,
         "data": dl.json_dumps(fit) if fit is not None else None,
@@ -195,7 +194,7 @@ def _global_fit_to_dict(fit, n_datasets):
         "engine": "DeerLab",
         "fit_type": "Non-Parametric Global",
         "bg_model": fit.bg_model.name if fit.bg_model else None,
-        "pathways": fit.pathways[0] if hasattr(fit, "pathways") and fit.pathways else [],
+        "pathways": _all_pathways(fit),
         "r": fit.r.tolist() if fit.r is not None else None,
         "model_description": fit.__str__() if fit is not None else None,
         "data": dl.json_dumps(fit) if fit is not None else None,

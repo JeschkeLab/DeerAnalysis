@@ -1,6 +1,6 @@
 import dash_mantine_components as dmc
 from dash_iconify import DashIconify
-from deeranalysis.utils.deerlab_options import regparam_options, plotly_deerlab, plotly_goodness_of_fit,plotly_lcurve,plotly_dipolar_spectrum,background_models
+from deeranalysis.utils.deerlab_options import regparam_options, plotly_deerlab, plotly_goodness_of_fit,plotly_lcurve,plotly_dipolar_spectrum,background_models,experiment_type_options
 from deeranalysis.utils.database import get_session, Dataset, Fit
 from deeranalysis.utils import dataarray_from_database_entry
 from deeranalysis.components.warnings import number_of_warnings_card, number_of_warnings_children
@@ -11,7 +11,11 @@ import deerlab as dl
 import numpy as np
 import re
 
+# Used when no dataset is selected or its experiment type is not recognised
+DEFAULT_MAX_PATHWAYS = max(e['max_pathways'] for e in experiment_type_options)
+
 DEFAULT_FIT_RESULTS_CODE = """Fit Resuls will be displayed here after running the fit. \nThis can include parameters like mean distance, width, and any other relevant metrics."""
+
 
 def notify(title, message, icon, color, position='top-center'):
     import dash
@@ -508,20 +512,72 @@ def toggle_pathways(show_pathways, fit_dict):
 
 
 def pathway_input(page_id):
-    tooltip_msg = "Select which pathways to include in the fit. These will be applied to all datasets, if they are feasible for the corresponding experiment."
-    return dmc.Tooltip(dmc.CheckboxGroup(
-                id={'type': 'pathways-options', 'page': page_id},
+    """
+    Pathway selection which follows the experiment type(s) of the dataset(s) in the page's dataset dropdown.
+
+    Also registers the callback that keeps it up to date, so call it once per page, in a static layout. (A shared
+    MATCH callback would raise errors on the pages that have a dataset dropdown but no pathway selection.)
+    """
+    dataset_id = {'type': 'dataset-dropdown', 'page': page_id}
+    value_id = {'type': 'pathways-options', 'page': page_id}
+    group_id = {'type': 'pathways-options-group', 'page': page_id}
+    warning_id = {'type': 'pathways-warning', 'page': page_id}
+
+    @callback(
+        Output(group_id, 'children'),
+        Output(value_id, 'value'),
+        Output(warning_id, 'children'),
+        Input(dataset_id, 'value'),
+        Input(value_id, 'value'),  # also changed when a queued fit is loaded
+    )
+    def update(dataset_ids, selected):
+        return update_pathways(dataset_ids, selected, dataset_changed=ctx.triggered_id == dataset_id)
+
+    return html.Div([
+        dmc.Tooltip(
+            dmc.CheckboxGroup(
+                id=value_id,
                 label="Pathways to include:",
-                description="These pathways will be applied to all datasets, if they are feasible for the corresponding experiment.",
-                children=dmc.Group([
-                    dmc.Checkbox(value='1', label='1'),
-                    dmc.Checkbox(value='2', label='2'),
-                    dmc.Checkbox(value='3', label='3'),
-                    dmc.Checkbox(value='4', label='4'),
-                    dmc.Checkbox(value='5', label='5'),
-                ]),
+                description="The available pathways depend on the experiment type. Each dataset is fitted with those that exist for its experiment.",
+                children=dmc.Group(id=group_id),
                 value=['1'], # Default selected pathways
-            ),label=tooltip_msg, position="left", withArrow=True, transitionProps={"duration": 0},multiline=True,w="15%")
+            ),
+            label="Select which pathways to include in the fit.",
+            position="left", withArrow=True, transitionProps={"duration": 0}, multiline=True, w="15%"),
+        html.Div(id=warning_id),
+    ])
+
+
+def update_pathways(dataset_ids, selected, dataset_changed=False):
+    """
+    Returns the checkboxes, selection and warning of pathway_input for a dataset id, or list of ids.
+
+    Pathways that none of the experiments have are deselected, as they have no checkbox. Recommended pathways are
+    selected only if dataset_changed, so that the user can deselect them, which gives a warning.
+    """
+    session = get_session()
+    ids = dataset_ids if isinstance(dataset_ids, list) else [dataset_ids]
+    exps = {exp for (exp,) in session.query(Dataset.exp).filter(Dataset.id.in_(ids))}
+    session.close()
+    options = [e for e in experiment_type_options if e['value'] in exps]
+    n_pathways = max((e['max_pathways'] for e in options), default=DEFAULT_MAX_PATHWAYS)
+
+    value = [p for p in selected or [] if int(p) <= n_pathways]
+    if selected and not value:
+        value = ['1']
+    messages = []
+    for e in options:
+        missing = [str(p) for p in e.get('recommended_pathways', []) if str(p) not in value]
+        if dataset_changed:
+            value += missing
+        elif missing:
+            messages.append(f"Pathway {', '.join(missing)} is not selected. It should normally be included for {e['label']}.")
+
+    checkboxes = [dmc.Checkbox(value=str(i), label=str(i)) for i in range(1, n_pathways + 1)]
+    warning = dmc.Alert(" ".join(messages), color="yellow", mt="xs", p="xs",
+                        icon=DashIconify(icon='mdi:alert-circle-outline')) if messages else None
+    return checkboxes, no_update if value == selected else value, warning
+
 
 @callback(
     Output({"type": "fit-dl-modal",'page': MATCH}, "opened", allow_duplicate=True),

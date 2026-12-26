@@ -517,6 +517,9 @@ def _iter_fit_checks(fit_result, fit_model):
             pModel = getattr(fit_model, param_name, None)
             pValue = getattr(fit_result, param_name)
 
+            if getattr(pModel, 'frozen', False):
+                continue  # not fitted, so it has no uncertainty
+
             # The distance distribution and any other vector-valued parameter hold
             # one value per distance point, not a single fitted quantity.
             if np.size(pValue) > 1:
