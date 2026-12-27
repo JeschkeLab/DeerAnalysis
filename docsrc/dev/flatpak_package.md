@@ -20,12 +20,11 @@ All packaging files live under `packaging/flatpak/`:
 
 ## Runtime
 
-We target the current **GNOME 50** runtime (`org.gnome.Platform//50`), which
-ships Python ≥ 3.12, the app's minimum. (GNOME 48 is EOL; GNOME 46 only
-provides Python 3.11 and will not work.)
+We target the **GNOME 51** runtime (`org.gnome.Platform//51`), which ships
+Python 3.14, the version the app needs. Older runtimes will not work.
 
 ```sh
-flatpak install flathub org.gnome.Platform//50 org.gnome.Sdk//50
+flatpak install flathub org.gnome.Platform//51 org.gnome.Sdk//51
 ```
 
 (The Flathub remote, if not already added:
@@ -74,15 +73,15 @@ flatpak install --user DeerAnalysis.flatpak
 flatpak run io.github.JeschkeLab.DeerAnalysis
 ```
 
-The `--runtime-repo` flag embeds where to fetch `org.gnome.Platform//50`, so
-users without the GNOME 50 runtime get it pulled from Flathub automatically on
+The `--runtime-repo` flag embeds where to fetch `org.gnome.Platform//51`, so
+users without the GNOME 51 runtime get it pulled from Flathub automatically on
 install (requires network on first install). The bundle is unsigned, which is
 fine for ad-hoc sharing; for trusted repeat distribution, host `./repo` as a
 GPG-signed `.flatpakrepo` remote instead.
 
 ## How it works
 
-- `pip3 install . --prefix=/app` installs the app and its dependencies into
+- `pip3 install --prefix=/app .` installs the app and its dependencies into
   the Flatpak prefix.
 - The `src/deeranalysis` tree is then copied over the installed package to
   guarantee all bundled assets (`assets/`, `pages/`, `components/`) are
@@ -105,11 +104,16 @@ GPG-signed `.flatpakrepo` remote instead.
   pinned dependency list with
   [`flatpak-pip-generator`](https://github.com/flatpak/flatpak-builder-tools/tree/master/pip)
   and drop the `--share=network` build arg.
-- **Local `deerlab` / `pyepr-esr`.** The manifest builds these two from the
-  sibling `../DeerLab` and `../PyEPR` checkouts (added as `dir` sources under
-  `_deps/` and passed to `pip install` alongside `.`). To use the released
-  PyPI versions instead, drop the two `./_deps/*` paths from the first
-  `pip install` command and remove the two extra sources.
+- **Local `deerlab` / `pyepr-esr`.** The build uses the released versions from
+  PyPI. To use local checkouts instead, add each as an extra `dir` source with
+  a `dest`, and pass that path to `pip3 install` alongside `.`:
+
+  ```yaml
+  - type: dir
+    path: ../../../DeerLab
+    dest: _deps/DeerLab
+  ```
+
 - **`type: dir` source.** The manifest copies the whole working directory
   into the build, including `.venv/` and `.flatpak-builder/`. For a faster,
   cleaner build, run flatpak-builder from a fresh `git clone`, or switch the

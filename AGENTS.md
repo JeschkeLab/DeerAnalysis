@@ -155,37 +155,34 @@ To add a type of fit, write the fit function in `utils/`, register a handler in 
 ## 5. Development Workflow
 
 ### Setup
+The project is managed with [uv](https://docs.astral.sh/uv/):
 ```bash
-python -m venv .venv               # Python 3.14
-source .venv/bin/activate          # Windows: .\.venv\Scripts\Activate.ps1
-pip install ../DeerLab             # sibling repos, from source
-pip install ../PyEPR
-pip install -e .                   # or use Poetry
+uv sync                            # creates .venv with Python 3.14 and all dependencies
 ```
+See [docsrc/dev/getting_started.md](docsrc/dev/getting_started.md) for pip, and for using local DeerLab/PyEPR checkouts.
 
 ### Run the app (development)
 - VS Code launch config **"Python: Dash"** runs `src/deeranalysis/app.py`
   (`app.run(debug=True)`), served in the browser.
-- Or run it directly: `python src/deeranalysis/app.py`.
-- Run the full desktop shell (pywebview window): `python src/deeranalysis/main.py`.
-
-> Note: `docsrc/dev/getting_started.md` says `python src/app.py`, but the actual entrypoint is
-> `src/deeranalysis/app.py`.
+- Or run it directly: `uv run python src/deeranalysis/app.py`.
+- Run the full desktop shell (pywebview window): `uv run python src/deeranalysis/main.py`.
 
 ### Tests
 ```bash
-pytest
+uv run pytest
 ```
 - Config lives in [pyproject.toml](pyproject.toml); `pytest` auto-runs coverage
   (`--cov=deeranalysis --cov-report=term-missing`).
 - The full suite takes about a minute, as it runs real fits. While developing, run single files without coverage:
-  `pytest --no-cov tests/test_autofit.py`.
+  `uv run pytest --no-cov tests/test_autofit.py`.
 - It covers file loading and saving, all fit types, pathways, AutoFit, warnings, the job pipeline and some components.
 - The workflows in `.github/workflows/` only build the app; they do not run the tests.
 
 ### Build / package
 - PyInstaller specs are in `packaging/pyinstaller/` (`DeerAnalysis_MacOS.spec`, `_Win.spec`,
-  `_Linux.spec`, `_1dir.spec`).
+  `_Linux.spec`, `_1dir.spec`). PyInstaller is in the `build` dependency group, e.g.
+  `uv run --group build pyinstaller --noconfirm packaging/pyinstaller/DeerAnalysis_MacOS.spec`.
+- The Linux and 1dir specs do not work at the moment (wrong relative paths); Linux is built as a Flatpak.
 - Per-OS build steps, DMG creation, and Flatpak packaging are documented in
   [docsrc/dev/build.md](docsrc/dev/build.md) and `docsrc/dev/flatpak_package.md`.
 

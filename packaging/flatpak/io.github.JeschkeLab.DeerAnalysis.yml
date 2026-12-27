@@ -39,10 +39,8 @@ modules:
         - --share=network
     build-commands:
       # 1. Install the app and all its dependencies into /app.
-      #    Listing the local deerlab/pyepr-esr checkouts alongside "." makes
-      #    pip build them from source and use them to satisfy deeranalysis's
-      #    deerlab>=1.1.5 / pyepr-esr>=1.0 requirements (instead of PyPI).
-      #    Remove the two ./_deps/* paths to go back to the PyPI versions.
+      #    To use local deerlab/pyepr-esr checkouts instead of the PyPI
+      #    versions, see docsrc/dev/flatpak_package.md.
       - pip3 install --prefix=${FLATPAK_DEST} --no-cache-dir .
       # 2. Overlay the source package so all non-Python assets (CSS/JS/SVG/
       #    PNG under assets/, plus pages/ and components/) are guaranteed
@@ -68,7 +66,7 @@ modules:
       - install -Dm644 packaging/flatpak/io.github.JeschkeLab.DeerAnalysis.desktop ${FLATPAK_DEST}/share/applications/io.github.JeschkeLab.DeerAnalysis.desktop
       - install -Dm644 packaging/flatpak/io.github.JeschkeLab.DeerAnalysis.metainfo.xml ${FLATPAK_DEST}/share/metainfo/io.github.JeschkeLab.DeerAnalysis.metainfo.xml
     # Source paths are relative to this manifest (packaging/flatpak/), so the
-    # repo root is two levels up and the sibling checkouts three.
+    # repo root is two levels up.
     sources:
       - type: dir
         path: ../..
