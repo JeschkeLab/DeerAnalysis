@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 import psutil
 import platform
 from collections import deque
+from deeranalysis.components.dmc_theme import colour_scheme_dark, colour_scheme_light
 
 dash.register_page(__name__, path='/system_monitor')
 
@@ -56,7 +57,7 @@ layout = html.Div([
                     html.H2(id="cpu-usage", className="text-center"),
                     html.P("Average across all cores", className="text-center text-muted")
                 ])
-            ], color="primary", outline=True)
+            ])
         ], width=3),
         dbc.Col([
             dbc.Card([
@@ -65,7 +66,7 @@ layout = html.Div([
                     html.H2(id="memory-usage", className="text-center"),
                     html.P(id="memory-details", className="text-center text-muted")
                 ])
-            ], color="info", outline=True)
+            ])
         ], width=3),
         dbc.Col([
             dbc.Card([
@@ -74,7 +75,7 @@ layout = html.Div([
                     html.H2(id="storage-usage", className="text-center"),
                     html.P(id="storage-details", className="text-center text-muted")
                 ])
-            ], color="warning", outline=True)
+            ])
         ], width=3),
         dbc.Col([
             dbc.Card([
@@ -83,7 +84,7 @@ layout = html.Div([
                     html.H2(id="network-usage", className="text-center", style={"fontSize": "1.2rem"}),
                     html.P(id="network-details", className="text-center text-muted", style={"fontSize": "0.8rem"})
                 ])
-            ], color="success", outline=True)
+            ])
         ], width=3),
     ], className="mb-4"),
     
@@ -210,9 +211,8 @@ def update_system_monitor(n):
             y=list(cpu_history),
             mode='lines',
             name='CPU Usage',
-            line=dict(color='#0d6efd', width=2),
+            line=dict(color=colour_scheme_light[1], width=2),
             fill='tozeroy',
-            fillcolor='rgba(13, 110, 253, 0.2)'
         ))
     cpu_fig.update_layout(
         xaxis_title="Time",
@@ -231,9 +231,8 @@ def update_system_monitor(n):
             y=list(memory_history),
             mode='lines',
             name='Memory Usage',
-            line=dict(color='#0dcaf0', width=2),
+            line=dict(color=colour_scheme_light[1], width=2),
             fill='tozeroy',
-            fillcolor='rgba(13, 202, 240, 0.2)'
         ))
     memory_fig.update_layout(
         xaxis_title="Time",
@@ -252,14 +251,14 @@ def update_system_monitor(n):
             y=list(network_sent_history),
             mode='lines',
             name='Upload',
-            line=dict(color='#198754', width=2)
+            line=dict(color=colour_scheme_dark[2], width=2)
         ))
         network_fig.add_trace(go.Scatter(
             x=list(time_history),
             y=list(network_recv_history),
             mode='lines',
             name='Download',
-            line=dict(color='#20c997', width=2)
+            line=dict(color=colour_scheme_light[2], width=2)
         ))
     network_fig.update_layout(
         xaxis_title="Time",

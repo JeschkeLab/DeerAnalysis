@@ -1,3 +1,30 @@
+/* Rules that the Mantine theme cannot set. The colours and sizes are defined in components/dmc_theme.py. */
+
+/* ── Light orange colour scheme (palette in dmc_theme.py) ───────────────────
+   Text and outlines use a darker shade, as light orange is hard to read on white. */
+html:root[data-mantine-color-scheme="light"] {
+    --mantine-color-brand-text: var(--mantine-color-brand-8);
+    --mantine-color-brand-outline: var(--mantine-color-brand-8);
+    --mantine-color-brand-light-color: var(--mantine-color-brand-8);
+    --mantine-color-anchor: var(--mantine-color-brand-8);
+    --mantine-color-warning-text: var(--mantine-color-warning-9);
+    --mantine-color-warning-outline: var(--mantine-color-warning-9);
+    --mantine-color-warning-light-color: var(--mantine-color-warning-9);
+}
+
+/* Bootstrap has its own link colour */
+html a:not([class]) {
+    color: var(--mantine-color-anchor);
+}
+
+html .ag-theme-alpine {
+    --ag-alpine-active-color:           var(--mantine-color-brand-7);
+    --ag-header-background-color:       var(--mantine-color-brand-0);
+    --ag-row-hover-color:               var(--mantine-color-brand-0);
+    --ag-selected-row-background-color: var(--mantine-color-brand-1);
+    --ag-input-focus-border-color:      var(--mantine-color-brand-5);
+}
+
 .dmc {
     --Dash-Stroke-Strong: var(--mantine-color-default-border);
     --Dash-Stroke-Weak: var(--mantine-color-disabled);
@@ -62,6 +89,14 @@ html[data-mantine-color-scheme="dark"] .ag-theme-alpine {
     --ag-tooltip-background-color:       var(--mantine-color-dark-5);
 }
 
+/* AutoFit results: all fits start selected, so don't highlight them, and fit the height to the rows */
+#autofit-table {
+    --ag-selected-row-background-color: transparent;
+}
+#autofit-table .ag-center-cols-viewport {
+    min-height: 0;
+}
+
 .mantine-Notification-root {
     min-width: 480px;
     max-width: 720px;
@@ -104,4 +139,70 @@ html[data-mantine-color-scheme="dark"] .ag-theme-alpine {
 .help-markdown blockquote {
     font-size: 1.2rem;
     line-height: 1.6;
+}
+/* Images are to the right of the text of their section */
+.help-markdown img {
+    float: right;
+    clear: right;
+    max-width: 40%;
+    margin-left: 24px;
+}
+.help-markdown :is(h1, h2, h3) {
+    clear: right;
+}
+.help-markdown table {
+    margin-bottom: 1rem;
+}
+.help-markdown td,
+.help-markdown th {
+    padding: 2px 16px 2px 0;
+    border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+/* ── Compact layout ── */
+html {
+    --da-font-size: 12px;
+    font-size: var(--da-font-size); /* default is 16px */
+}
+
+/* Shrink AG Grid - override CSS custom properties */
+.ag-theme-alpine, .ag-theme-balham, .ag-theme-material,
+.ag-theme-quartz, .ag-root-wrapper {
+    --ag-font-size: var(--da-font-size) !important;
+    --ag-header-height: 32px !important;
+    --ag-row-height: 28px !important;
+    --ag-cell-horizontal-padding: 8px !important;
+    --ag-grid-size: 4px !important;
+    --ag-list-item-height: 28px !important;
+    --ag-header-column-resize-handle-height: 50% !important;
+    font-size: var(--da-font-size) !important;
+}
+.ag-header-cell-label {
+    font-size: var(--da-font-size) !important;
+}
+.ag-cell {
+    font-size: var(--da-font-size) !important;
+    line-height: 28px !important;
+}
+.ag-header-cell-text {
+    font-size: var(--da-font-size) !important;
+}
+/* AG Grid filter/menu popups */
+.ag-popup, .ag-menu, .ag-filter {
+    font-size: var(--da-font-size) !important;
+}
+
+/* Shrink Dash core components */
+.Select-control, .dash-dropdown, .rc-slider {
+    font-size: var(--da-font-size) !important;
+}
+
+/* Shrink general inputs/buttons */
+input, button, select, textarea, label {
+    font-size: var(--da-font-size) !important;
+}
+
+/* Reduce overall padding/margins */
+.dash-graph {
+    padding: 0 !important;
 }

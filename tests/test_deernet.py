@@ -7,6 +7,24 @@ from test_deerlab_normal import make_4pdeer_dataset
 from deeranalysis.utils.deerlab_options import fit_to_dict,plotly_deerlab
 from deeranalysis.utils.deernet import *
 
+def test_masked_points_are_left_out():
+    dataset = make_4pdeer_dataset()
+    mask = np.ones(dataset.size, dtype=bool)
+    mask[-20:-10] = False
+    dataset.values[~mask] = 0.0  # an artefact
+    fit = deernet2(dataset, model_size=512, mask=mask)
+    assert not np.isin(dataset.t.values[~mask].round(6), fit.t.round(6)).any()
+    assert fit.stats['chi2red'] < 1.5
+
+
+def test_supported_experiments():
+    assert deernet_experiments == ['single', '4pDEER', 'RIDME']
+    dataset = make_4pdeer_dataset()
+    dataset.attrs['seq_name'] = '3pDEER'
+    with pytest.raises(ValueError, match="3pDEER is not supported by DeerNet"):
+        deernet2(dataset, model_size=512)
+
+
 class TestDeerNetFitting:
 
     @pytest.fixture(scope="class")
@@ -22,6 +40,7 @@ class TestDeerNetFitting:
         assert isinstance(fit.stats, dict)
         assert 'R2' in fit.stats
         assert 'SNR' in fit.stats
+        assert 0.5 < fit.stats['chi2red'] < 1.5  # the data can be described well
 
         # test MNR and lam in fit.stats and they are not None
         assert 'MNR' in fit.stats
@@ -70,7 +89,9 @@ class TestDeerNetFitting:
     def test_plot_fit_and_background(self, fit):
         """Test model fit and background traces using a dict-based input."""
 
-        fit_dict = fit_to_dict(fit)
+        # In the form used by the fit detail page
+        fit_dict = {'t': fit.t, 'V': fit.Vexp, 'model': fit.model, 'background': fit.bg,
+                    'r': fit.r, 'P': fit.P, 'PUncert': fit.PUncert}
         fig = plotly_deerlab(fit_dict)
         trace_names = [tr.name for tr in fig.data]
 

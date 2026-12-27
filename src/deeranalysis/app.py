@@ -17,22 +17,14 @@ if multiprocess.get_start_method(allow_none=True) != "spawn":
 from deeranalysis.components.setup_modal_desktop import create_setup_modal, get_DeerAnalysis_directory
 from deeranalysis.components.new_version_modal import new_version_modal, update_button
 from deeranalysis.components.jobs_drawer import jobs_drawer, jobs_drawer_button
-from deeranalysis.components.dmc_theme import da_dmctheme
+from deeranalysis.components.dmc_theme import LOGO_HEIGHT, NAVBAR_WIDTH, PLOT_LAYOUT, mantine_theme
 from deeranalysis.utils.logs_plugin import initialize_logs_api
 from deeranalysis.utils.database import get_appearance_settings
 from deeranalysis.utils.deerlab_options import resolve_plot_template
 from deeranalysis.components.help_modal import help_modal
 import plotly.io as pio
 
-pio.templates["compact"] = dict(
-    layout=dict(
-        font=dict(size=11),
-        margin=dict(l=50, r=20, t=50, b=40),
-        xaxis=dict(tickfont=dict(size=10)),
-        yaxis=dict(tickfont=dict(size=10)),
-        legend=dict(font=dict(size=10)),
-    )
-)
+pio.templates["compact"] = {"layout": PLOT_LAYOUT}
 pio.templates.default = "plotly_white+compact"
 
 def first_time_setup():
@@ -99,6 +91,7 @@ sidebar_content = dmc.Stack(
         dmc.Text("DeerLab Fitting", size="sm", c="dimmed", fw=500),
 
         # create_nav_link("autoDEER Fit", "/autoDEER", "mdi:auto-fix"),
+        create_nav_link('AutoFit', '/autofit', 'mdi:magic-staff'),
         create_nav_link("Non-Parametric Fit", "/nonparametric", "mdi:chart-bell-curve-cumulative"),
         create_nav_link("Parametric Fit", "/parametric", "mdi:function-variant"),
         create_nav_link("Global Fit", "/global", "mdi:globe"),
@@ -160,7 +153,7 @@ app.layout = dmc.MantineProvider(
                     dmc.Group([
                         dmc.Group([
                             dmc.Burger(id="burger", hiddenFrom="sm", size="sm"),
-                            dmc.Image(src="/assets/header.svg", h=50, w="auto", id="header-logo", fit="contain"),
+                            dmc.Image(src="/assets/header.svg", h=LOGO_HEIGHT, w="auto", id="header-logo", fit="contain"),
                             # dmc.Title("DeerAnalysis", order=3),
                             ],),
                         dmc.Group([
@@ -212,7 +205,7 @@ app.layout = dmc.MantineProvider(
         help_modal(),
         *jobs_drawer(),
     ],
-    theme=da_dmctheme,
+    theme=mantine_theme(),
     id="mantine-provider",
     forceColorScheme="light",
 )
@@ -254,24 +247,12 @@ clientside_callback(
 )
 
 
-_BASE_FONT_SIZES = {"xs": 12, "sm": 14, "md": 16, "lg": 18, "xl": 20}
-_BASE_SPACING = {"xs": 4, "sm": 6, "md": 10, "lg": 14, "xl": 18}
-_BASE_HEADING_SIZES = {"h1": 2.5, "h2": 2.0, "h3": 1.5, "h4": 1.2, "h5": 1.0, "h6": 0.8}
-
 @callback(
     Output("mantine-provider", "theme"),
     Input("ui-scale-store", "data"),
 )
 def update_ui_scale(scale):
-    s = scale if scale is not None else 1.0
-    theme = dict(da_dmctheme)
-    theme["fontSizes"] = {k: f"{v * s:.1f}px" for k, v in _BASE_FONT_SIZES.items()}
-    theme["spacing"] = {k: f"{v * s:.1f}px" for k, v in _BASE_SPACING.items()}
-    theme["headings"] = {
-        "fontWeight": "700",
-        "sizes": {k: {"fontSize": f"{v * s:.3f}rem", "lineHeight": "1.2"} for k, v in _BASE_HEADING_SIZES.items()},
-    }
-    return theme
+    return mantine_theme(scale)
 
 @callback(
     Output("setup-modal", "opened"),
@@ -289,7 +270,7 @@ def open_setup_modal(is_first_time):
 )
 def toggle_navbar(opened, scale, navbar):
     s = scale if scale is not None else 1.0
-    navbar["width"] = round(250 * s)
+    navbar["width"] = round(NAVBAR_WIDTH * s)
     if opened is not None:
         navbar["collapsed"]["mobile"] = not opened
     return navbar
@@ -300,7 +281,7 @@ def toggle_navbar(opened, scale, navbar):
 )
 def update_logo_size(scale):
     s = scale if scale is not None else 1.0
-    return round(50 * s)
+    return round(LOGO_HEIGHT * s)
 
 @callback(
     Output({"type": "nav-link", "index": ALL}, "active"),

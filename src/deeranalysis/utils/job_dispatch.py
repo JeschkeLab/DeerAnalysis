@@ -10,16 +10,18 @@ import os
 import numpy as np
 import deerlab as dl
 
-from deeranalysis.utils.database import get_session, Dataset, Fit, fit_global_datasets, fit_siblings
+from deeranalysis.utils.database import get_distance_axes, get_job_settings, get_session, Dataset, Fit, fit_global_datasets, fit_siblings
 from deeranalysis.utils import dataarray_from_database_entry
-from deeranalysis.utils.deerlab_normal import deerlab_fitting, deerlab_background_only
+from deeranalysis.utils.deerlab_normal import deerlab_fitting, deerlab_background_only, fit_summary
+from deeranalysis.utils.autofit import autofit
 from deeranalysis.utils.deerlab_global import deerlab_global_fitting
 from deeranalysis.utils.deerlab_population import deerlab_population_fitting, determine_pop_P
-from deeranalysis.utils.deerlab_options import fit_to_dict, dists_stats_to_list, name_dataset_from_dict
+from deeranalysis.utils.deerlab_options import distance_axis, fit_to_dict, dists_stats_to_list, name_dataset_from_dict
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 from deeranalysis.utils.deernet import deernet2
+from deeranalysis.components.fit_page_components import validate_fit_name
 from deeranalysis.components.setup_modal_desktop import get_DeerAnalysis_directory
-from deeranalysis.utils.job_tracking import to_jsonable
+from deeranalysis.utils.job_tracking import to_jsonable, update_job
 
 # job_type -> whether its params carry a single "dataset_id" or a list "dataset_ids"
 MULTI_DATASET_JOB_TYPES = {"population_fit", "global_fit"}
@@ -48,16 +50,21 @@ def _load_datasets(dataset_ids):
 
 def _bootstrap_kwargs(params):
     if params.get("bootstrap_enabled") and params.get("bootstrap_samples"):
-        return {"bootstrap": int(params["bootstrap_samples"]), "bootcores": min(4, os.cpu_count() or 1)}
+        *_, workers = get_job_settings()
+        return {"bootstrap": int(params["bootstrap_samples"]), "bootcores": workers}
     return {}
+
+
+def _get_model(name, default):
+    """The DeerLab model with this name, or the default if no name is given. Returns None for "none"."""
+    return None if name == "none" else getattr(dl, name or default)
 
 
 def run_nonparametric_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
-    distance_axis = params["distance_axis"]
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
+    r = distance_axis(*params["distance_axis"], **get_distance_axes()["single"])
     bg_model_option = params.get("bg_model_option")
-    bg_model = getattr(dl, bg_model_option, dl.bg_hom3d) if bg_model_option != "none" else None
+    bg_model = _get_model(bg_model_option, "bg_hom3d")
     pathways = [int(p) for p in (params.get("pathways_options") or [])]
     adv_options = params.get("adv_options") or {}
     model_params = params.get("model_params")
@@ -71,40 +78,28 @@ def run_nonparametric_fit_job(params):
     fit = deerlab_fitting(dataset, compactness=params.get("compactness", False), model=None, ROI=False,
                            bg_model=bg_model, r=r, pathways=pathways, model_overrides=model_params, mask=mask,
                            **adv_options, **_bootstrap_kwargs(params))
-    dist_stats = dl.diststats(r, fit.P, fit.PUncert)
-    fit_dict = fit_to_dict(fit)
-    fit_dict["dist_stats"] = dists_stats_to_list(*dist_stats)
-    fit_dict["gof"] = fit.stats
-    fit_dict["warnings"] = warnings_to_dict(check_fit_results(fit, fit.Vmodel))
-    return fit_dict
+    return fit_summary(fit)
 
 
 def run_parametric_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
     fit_options = params.get("fit_options") or {}
-    distance_axis = fit_options.get("distance_axis", [2, 6])
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
-    Bmodel = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
-    Pmodel = getattr(dl, fit_options.get("dist_model", "dd_gauss"), dl.dd_gauss)
+    r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["single"])
+    Bmodel = _get_model(fit_options.get("bg_model"), "bg_hom3d")
+    Pmodel = _get_model(fit_options.get("dist_model"), "dd_gauss")
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
     model_params = params.get("model_params")
 
     fit = deerlab_fitting(dataset, compactness=False, model=Pmodel, ROI=False, bg_model=Bmodel, r=r,
                            pathways=pathways, multistart=fit_options.get("multistart", 1),
                            model_overrides=model_params, mask=mask, **_bootstrap_kwargs(params))
-    r = fit.r
-    dist_stats = dl.diststats(r, fit.P, fit.PUncert)
-    fit_dict = fit_to_dict(fit)
-    fit_dict["dist_stats"] = dists_stats_to_list(*dist_stats)
-    fit_dict["gof"] = fit.stats
-    fit_dict["warnings"] = warnings_to_dict(check_fit_results(fit, fit.Vmodel))
-    return fit_dict
+    return fit_summary(fit)
 
 
 def run_background_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
     fit_options = params.get("fit_options") or {}
-    Bmodel = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
+    Bmodel = _get_model(fit_options.get("bg_model"), "bg_hom3d")
     pathways = [int(p) for p in (fit_options.get("pathways_options") or [])]
     model_params = params.get("model_params")
 
@@ -169,12 +164,11 @@ def _population_fit_to_dict(fit, n_datasets):
 def run_population_fit_job(params):
     datasets = _load_datasets(params["dataset_ids"])
     fit_options = params.get("fit_options") or {}
-    distance_axis = fit_options.get("distance_axis", [0, 5])
-    bg_model = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
+    bg_model = _get_model(fit_options.get("bg_model"), "bg_hom3d")
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
-    dd_model = getattr(dl, fit_options.get("dd_model", "dd_gauss"), dl.dd_gauss)
+    dd_model = _get_model(fit_options.get("dd_model"), "dd_gauss")
     n_pops = fit_options.get("n_pops", 2)
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
+    r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["global"])
     model_params = params.get("model_params")
 
     n_datasets = len(datasets)
@@ -211,17 +205,16 @@ def _global_fit_to_dict(fit, n_datasets):
 def run_global_fit_job(params):
     datasets = _load_datasets(params["dataset_ids"])
     fit_options = params.get("fit_options") or {}
-    distance_axis = fit_options.get("distance_axis", [0, 5])
-    bg_model = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
+    bg_model = _get_model(fit_options.get("bg_model"), "bg_hom3d")
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
+    r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["global"])
     linked_params = fit_options.get("linked_params", ["pr"])
     model_overrides = params.get("model_overrides")
 
     n_datasets = len(datasets)
     fit = deerlab_global_fitting(datasets, linked_params, bg_model=bg_model, r=r, pathways=pathways,
-                                  model_overrides=model_overrides,
-                                  regparam=fit_options.get("regparam_method", "bic"),
+                                  model_overrides=model_overrides, compactness=fit_options.get("compactness", False),
+                                  regparam=fit_options.get("regparam", "bic"),
                                   regparamrange=fit_options.get("regparamrange", [1e-8, 1e2]),
                                   **_bootstrap_kwargs(params))
     fit.n_datasets = n_datasets
@@ -230,22 +223,24 @@ def run_global_fit_job(params):
     return fit_store
 
 
-def run_deernet_fit_job(params):
-    dataset, _mask = _load_dataset(params["dataset_id"])
-    model_size = int(params["model_size"])
-    deernet_folder = os.path.join(get_DeerAnalysis_directory(), "deernet", "deernet_models")
+def _deernet_dir():
+    return os.path.join(get_DeerAnalysis_directory(), "deernet", "deernet_models")
 
-    fit = deernet2(dataset, model_size, model_dir=deernet_folder, providor=["CPUExecutionProvider"])
-    dist_stats = dl.diststats(fit.r, fit.P, fit.PUncert)
-    fit_dict = fit_to_dict(fit)
-    fit_dict["dist_stats"] = dists_stats_to_list(*dist_stats)
-    fit_dict["gof"] = fit.stats
-    # DeerNet has no DeerLab model, so only the goodness-of-fit is checked
-    fit_dict["warnings"] = warnings_to_dict(check_fit_results(fit, None))
-    return fit_dict
+
+def run_deernet_fit_job(params):
+    dataset, mask = _load_dataset(params["dataset_id"])
+    return fit_summary(deernet2(dataset, int(params["model_size"]), model_dir=_deernet_dir(), mask=mask))
+
+
+def run_autofit_job(params):
+    *_, workers = get_job_settings()
+    return autofit(*_load_dataset(params["dataset_id"]), workers=workers, deernet_dir=_deernet_dir(),
+                   axis=get_distance_axes()["single"],
+                   progress=lambda counts: update_job(params.get("job_id"), progress=counts))
 
 
 JOB_HANDLERS = {
+    "auto_fit": run_autofit_job,
     "non-parametric_fit": run_nonparametric_fit_job,
     "parametric_fit": run_parametric_fit_job,
     "background_fit": run_background_fit_job,
@@ -306,6 +301,17 @@ def save_fit_from_job(job, result_data):
                 {"fit_id": fit.id, "sibling_fit_id": f.id}
                 for f in new_fits if f.id != fit.id
             ]))
+    elif job.job_type == "auto_fit":
+        dataset_id = job.params["dataset_id"]
+        new_fits = []
+        for fit in result_data["fits"]:
+            name = f"{fit_name} - {fit['name']}"
+            # Skip fits already saved from this job, either automatically or by the user
+            if not session.query(Fit.id).filter(Fit.dataset_id == dataset_id, Fit.created_at >= job.created_at,
+                                                Fit.name.startswith(name, autoescape=True)).first():
+                _, name = validate_fit_name(name, dataset_id, suggest_new=True)
+                new_fits.append(Fit(dataset_id=dataset_id, **{**fit, "name": name}))
+        session.add_all(new_fits)
     else:
         dataset_id = job.params.get("dataset_id")
         new_fit = Fit(dataset_id=dataset_id, name=fit_name, **result_data)

@@ -40,7 +40,7 @@ def test_model_for_every_experiment_and_background(option, bg_model):
     n = option["max_pathways"]
     dataset = make_dataset(option["value"], [400, 2600, 300], SIMULATED["single"][1])
     params = build_model_data(dataset, bg_model, [1, 2, 3, 4, 5], None)["params"]
-    assert set(params) >= ({"mod", "reftime"} if n == 1 else {f"{name}{p}" for name in ("lam", "reftime") for p in range(1, n + 1)})
+    assert set(params) >= ({"mod", "reftime"} if n == 1 else {"lam1", *(f"reftime{p}" for p in range(1, n + 1))})
 
 
 def test_warnings_with_frozen_parameters():

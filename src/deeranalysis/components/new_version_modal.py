@@ -51,7 +51,7 @@ def new_version_modal():
         dmc.Modal(
             id="new-version-modal",
             title=dmc.Group([
-                DashIconify(icon="mdi:arrow-up-circle-outline", width=24, color="green"),
+                DashIconify(icon="mdi:arrow-up-circle-outline", width=24, color="var(--mantine-color-success-text)"),
                 dmc.Text("New Version Available", fw=600, size="lg"),
             ], gap="xs"),
             size="50%",
@@ -61,7 +61,7 @@ def new_version_modal():
                     dmc.Alert(
                         id="new-version-alert",
                         children="",
-                        color="green",
+                        color="success",
                         variant="light",
                         icon=DashIconify(icon="mdi:information-outline", width=18),
                     ),
@@ -87,7 +87,7 @@ def new_version_modal():
                             dmc.Button(
                                 "View on GitHub",
                                 leftSection=DashIconify(icon="mdi:github", width=16),
-                                color="green",
+                                color="success",
                             ),
                             id="new-version-github-link",
                             href="#",
@@ -109,7 +109,7 @@ def update_button():
     return dmc.ActionIcon(
         DashIconify(icon="mdi:arrow-up-circle-outline", width=20),
         id="update-available-btn",
-        color="green",
+        color="success",
         variant="subtle",
         size="lg",
         style={"display": "none"},

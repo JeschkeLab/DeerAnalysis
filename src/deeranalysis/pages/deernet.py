@@ -10,7 +10,7 @@ from deeranalysis.components.dataset_search_model import create_dataset_modal
 from deeranalysis.components.setup_modal_desktop import get_DeerAnalysis_directory
 from deeranalysis.components.download_modal import create_fit_download_modal
 
-from deeranalysis.utils.deerlab_options import  plotly_goodness_of_fit, plotly_deerlab, name_dataset_from_dict, plotly_dipolar_spectrum
+from deeranalysis.utils.deerlab_options import deernet_experiments, plotly_goodness_of_fit, plotly_deerlab, name_dataset_from_dict, plotly_dipolar_spectrum
 from deeranalysis.utils.database import get_session, Dataset, Fit
 from deeranalysis.utils import create_subplot_figure, dataarray_from_database_entry
 from deeranalysis.utils.job_tracking import create_job, get_job
@@ -22,6 +22,7 @@ from deeranalysis.components.warnings import list_of_warnings_modal
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 
 import os
+from deeranalysis.components.dmc_theme import STYLES
 page_id='deernet'
 
 layout = html.Div([
@@ -34,10 +35,10 @@ layout = html.Div([
             create_fit_download_modal(page_id=page_id),
             list_of_warnings_modal(page_id=page_id),
             html.Div([
-                dmc.Select(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", style={'flex': '1 1 0'}),
+                dmc.Select(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", style=STYLES["input_row_item"]),
                 dmc.ActionIcon(DashIconify(icon='material-symbols:search', width=20),
-                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style={'marginTop': '25px'})
-            ], style={'display': 'flex', 'flexDirection': 'row', 'alignItems': 'flex-end', 'gap': '8px'}),
+                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
+            ], style=STYLES["input_row"]),
             dmc.Space(h=10),
             dmc.Select(label='Model Size',
                 id='dn-model-size',
@@ -66,7 +67,7 @@ layout = html.Div([
                     fpc.dist_stats_tab(page_id),
                     fpc.dipolar_spectrum_tab(page_id),
                 ),
-                ], style={'display': 'flex', 'flexDirection': 'column', 'height': 'calc(100vh - 160px)', 'gap': '12px'})
+                ], style=STYLES["results_column"])
         ], width=9), # dbc.col
     ]), # dbc.row
     # Hidden store for fit results
@@ -112,7 +113,7 @@ def update_dropdown(pathname):
 )
 def queue_fit(n_clicks, dataset_id, model_size, fit_name):
     if not dataset_id:
-        fpc.notify('No Dataset', 'Please select a dataset first.', 'mdi:alert-circle-outline', 'yellow')
+        fpc.notify('No Dataset', 'Please select a dataset first.', 'mdi:alert-circle-outline', 'warning')
         return dash.no_update, dash.no_update
 
     session = get_session()
@@ -121,16 +122,16 @@ def queue_fit(n_clicks, dataset_id, model_size, fit_name):
         session.close()
         return dash.no_update, dash.no_update
     label = dataset_entry.name
-    if dataset_entry.exp not in ['4pDEER', '3pDEER', 'single']:
+    if dataset_entry.exp not in deernet_experiments:
         session.close()
-        alert = dmc.Alert(f"Dataset {label} has unsupported experiment type '{dataset_entry.exp}'. Only 'single','4pDEER' and '3pDEER' are supported.!",
-                          title='Error!', color="red", duration=10000, withCloseButton=True)
+        alert = dmc.Alert(f"Dataset {label} has unsupported experiment type '{dataset_entry.exp}'. Supported types are {', '.join(deernet_experiments)}.",
+                          title='Error!', color="danger", duration=10000, withCloseButton=True)
         return alert, dash.no_update
     session.close()
 
     params = {'fit_name': fit_name, 'dataset_id': dataset_id, 'model_size': model_size}
     job_id = create_job(job_type='deernet_fit', page=page_id, label=label, params=params)
-    fpc.notify('Fit Queued', f'Queued DeerNet fit for {label}.', 'mdi:clock-outline', 'blue')
+    fpc.notify('Fit Queued', f'Queued DeerNet fit for {label}.', 'mdi:clock-outline', 'brand')
     return dash.no_update, job_id
 
 
@@ -207,7 +208,7 @@ def save_fit(n_clicks, dataset_id,dataset_store,fit_name):
     session.commit()
     session.close()
     
-    return dmc.Alert("Fit saved successfully!", color="green", duration=4000)
+    return dmc.Alert("Fit saved successfully!", color="success", duration=4000)
 
 
 @callback(
@@ -221,16 +222,5 @@ def update_plots_tables(fit_dict):
 
     if not fit_dict or 'data' not in fit_dict:
         return dash.no_update
-    fit = dl.json_loads(fit_dict['data'])
-    gof_fig = plotly_goodness_of_fit(fit)
-    dip_spectrum_fig = plotly_dipolar_spectrum(fit)
-
-    dist_stats_dict = fit_dict['dist_stats']
-    dist_stats_output = {
-        "head": ["Statistic", "Value", "Confidence Interval (95%)"],
-        "body": [
-            [k, f"{v['value']:.3f}", f"[{v['ci'][0]:.3f}, {v['ci'][1]:.3f}]" if v['ci'] else "N/A"]
-            for k, v in dist_stats_dict.items()
-        ]
-    }
-    return gof_fig, dist_stats_output,dip_spectrum_fig
+    gof_fig, _, dist_stats, dip_spectrum_fig = fpc.fit_tab_contents(fit_dict)
+    return gof_fig, dist_stats, dip_spectrum_fig

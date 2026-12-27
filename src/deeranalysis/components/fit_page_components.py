@@ -5,11 +5,12 @@ from deeranalysis.utils.database import get_session, Dataset, Fit
 from deeranalysis.utils import dataarray_from_database_entry
 from deeranalysis.components.warnings import number_of_warnings_card, number_of_warnings_children
 from deeranalysis.utils.deerlab_fitwarnings import count_by_level, warnings_from_dict
-from deeranalysis.components.help_modal import help_button
+from deeranalysis.components.help_modal import help_button, with_help
 from dash import dcc, html, callback, Input, Output, State, ALL, MATCH, ctx, no_update
 import deerlab as dl
 import numpy as np
 import re
+from deeranalysis.components.dmc_theme import STYLES
 
 # Used when no dataset is selected or its experiment type is not recognised
 DEFAULT_MAX_PATHWAYS = max(e['max_pathways'] for e in experiment_type_options)
@@ -27,9 +28,9 @@ def notify(title, message, icon, color, position='top-center'):
 
 def fit_save_download_buttons(page_id):
     return dmc.Group([
-            dmc.Button("Add to Queue", id={"type":"run-fit-btn","page":page_id}, color="blue",variant='outline', className="mb-2 ms-1",leftSection=DashIconify(icon='material-symbols:play-arrow', width=20)),
-            dmc.Button("Save Fit", id={"type":"save-fit-btn","page":page_id}, color="green",variant='outline', className="mb-2 ms-1", disabled=True, leftSection=DashIconify(icon='material-symbols:save', width=20)),
-            dmc.Button("Download", id={"type":"download-fit-btn","page":page_id}, color="green",variant='outline', className="mb-2 ms-1", disabled=True, leftSection=DashIconify(icon='material-symbols:download', width=20)),
+            dmc.Button("Add to Queue", id={"type":"run-fit-btn","page":page_id}, color="brand",variant='outline', className="mb-2 ms-1",leftSection=DashIconify(icon='material-symbols:play-arrow', width=20)),
+            dmc.Button("Save Fit", id={"type":"save-fit-btn","page":page_id}, color="success",variant='outline', className="mb-2 ms-1", disabled=True, leftSection=DashIconify(icon='material-symbols:save', width=20)),
+            dmc.Button("Download", id={"type":"download-fit-btn","page":page_id}, color="success",variant='outline', className="mb-2 ms-1", disabled=True, leftSection=DashIconify(icon='material-symbols:download', width=20)),
         ],gap="xs",)
 
 
@@ -310,7 +311,7 @@ def fit_results_tab(page_id):
             language="plaintext",
             withCopyButton=True,
         )
-    ], style={'flex': '1', 'minHeight': 0, 'overflow': 'auto'})
+    ], style=STYLES["fill_scroll"])
     return tabstab, panel
 
 
@@ -338,7 +339,7 @@ def goodness_of_fit_tab(page_id):
             style={'height': '100%'},
             config={'responsive': True},
         )
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 
@@ -370,7 +371,7 @@ def dist_stats_tab(page_id):
             striped=True,
             highlightOnHover=True,
         )
-    ], style={'flex': '1', 'minHeight': 0, 'overflow': 'auto'})
+    ], style=STYLES["fill_scroll"])
     return tabstab, panel
 
 def L_curve_tab(page_id):
@@ -382,7 +383,7 @@ def L_curve_tab(page_id):
             style={'height': '100%'},
             config={'responsive': True},
         )
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 def dipolar_spectrum_tab(page_id):
@@ -394,8 +395,29 @@ def dipolar_spectrum_tab(page_id):
             style={'height': '100%'},
             config={'responsive': True},
         )
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
+
+def fit_tab_contents(fit_dict):
+    """
+    Contents of the result tabs for a stored fit.
+
+    Returns
+    -------
+    tuple
+        The goodness-of-fit figure, the L-curve figure, the data of the distance statistics table and the dipolar
+        spectrum figure.
+    """
+    fit = dl.json_loads(fit_dict['data'])
+    dist_stats = {
+        "head": ["Statistic", "Value", "Confidence Interval (95%)"],
+        "body": [
+            [k, f"{v['value']:.3f}", f"[{v['ci'][0]:.3f}, {v['ci'][1]:.3f}]" if v['ci'] else "N/A"]
+            for k, v in fit_dict['dist_stats'].items()
+        ]
+    }
+    return plotly_goodness_of_fit(fit), plotly_lcurve(fit), dist_stats, plotly_dipolar_spectrum(fit)
+
 
 def fit_results_tabs(*tabs):
     """
@@ -416,7 +438,7 @@ def fit_results_tabs(*tabs):
                         dmc.TabsList(tab_tabs),
                         *tab_panels
                         ], 
-                    style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0}, value=tab0_value)
+                    style=STYLES["fill_column"], value=tab0_value)
                     ], variant="outline",
                     style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0, 'overflow': 'hidden'})
 
@@ -534,7 +556,7 @@ def pathway_input(page_id):
         return update_pathways(dataset_ids, selected, dataset_changed=ctx.triggered_id == dataset_id)
 
     return html.Div([
-        dmc.Tooltip(
+        with_help(dmc.Tooltip(
             dmc.CheckboxGroup(
                 id=value_id,
                 label="Pathways to include:",
@@ -543,7 +565,7 @@ def pathway_input(page_id):
                 value=['1'], # Default selected pathways
             ),
             label="Select which pathways to include in the fit.",
-            position="left", withArrow=True, transitionProps={"duration": 0}, multiline=True, w="15%"),
+            position="left", withArrow=True, transitionProps={"duration": 0}, multiline=True, w="15%"), "pathways", marginTop="0px"),
         html.Div(id=warning_id),
     ])
 
@@ -574,7 +596,7 @@ def update_pathways(dataset_ids, selected, dataset_changed=False):
             messages.append(f"Pathway {', '.join(missing)} is not selected. It should normally be included for {e['label']}.")
 
     checkboxes = [dmc.Checkbox(value=str(i), label=str(i)) for i in range(1, n_pathways + 1)]
-    warning = dmc.Alert(" ".join(messages), color="yellow", mt="xs", p="xs",
+    warning = dmc.Alert(" ".join(messages), color="warning", mt="xs", p="xs",
                         icon=DashIconify(icon='mdi:alert-circle-outline')) if messages else None
     return checkboxes, no_update if value == selected else value, warning
 
@@ -616,9 +638,9 @@ def _make_card_children(title, value, uncertainty=None, description=None, thresh
         good = thresholds.get("good")
         moderate = thresholds.get("moderate")
         if direction == "higher_better":
-            color = "green" if value > good else "orange" if value > moderate else "red"
+            color = "success" if value > good else "warning" if value > moderate else "danger"
         else:
-            color = "green" if value < good else "orange" if value < moderate else "red"
+            color = "success" if value < good else "warning" if value < moderate else "danger"
 
     value_str = "N/A" if value is None else f"{value:.4g}" if isinstance(value, float) else str(value)
 
@@ -656,7 +678,7 @@ def overview_card(metric_id, page_id, value=None, uncertainty=None):
         id={"type": "overview-card", "metric": metric_id, "page": page_id},
         withBorder=True,
         p="md",
-        style={"textAlign": "center", "minWidth": 120},
+        style=STYLES["metric_card"],
     )
 
 
@@ -690,7 +712,7 @@ def overview_tab(page_id):
         dcc.Store(id={"type": "fit-results-store-multi", "page": page_id}),
         html.Div(dmc.Pagination(id={"type": "fit-plot-pagination", "page": page_id}, total=1, value=1), style={"display": "none"}),
         *_overview_card_grids(page_id),
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 
@@ -728,7 +750,7 @@ def overview_tab_global(page_id, n_datasets=1):
                 mb="md",
             ),
         ], gap="md")
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 

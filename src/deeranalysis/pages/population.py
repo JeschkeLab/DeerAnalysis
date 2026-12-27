@@ -24,13 +24,15 @@ from deeranalysis.utils.job_tracking import create_job, get_job
 from deeranalysis.utils.deerlab_population import deerlab_population_fitting, determine_pop_P, build_population_model_data
 from deeranalysis.components.warnings import list_of_warnings_modal
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
+from deeranalysis.components.help_modal import with_help
+from deeranalysis.components.dmc_theme import STYLES
 
 
 dash.register_page(__name__)
 
 default_fit_results_code = """Fit Resuls will be displayed here after running the fit. \nThis can include parameters like mean distance, width, and any other relevant metrics."""
 
-startup_message = dmc.Alert("Multi-population fitting is designed for globally fitting multiple datasest of different samples where there is more than 1-population presenet and where the ratio of these populations changes.",title="Note!", color="blue",withCloseButton=True)
+startup_message = dmc.Alert("Multi-population fitting is designed for globally fitting multiple datasest of different samples where there is more than 1-population presenet and where the ratio of these populations changes.",title="Note!", color="brand",withCloseButton=True)
 
 page_id='population'
 
@@ -69,17 +71,17 @@ layout = html.Div([
             html.Div([
                 dmc.Group([dmc.MultiSelect(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", description="Between 2 and 5 dataset should selected.")],style={'flex': '1 1 0',"flexGrow":1}),
                 dmc.ActionIcon(DashIconify(icon='material-symbols:search', width=20),
-                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style={'marginTop': '25px'})
-            ], style={'display': 'flex', 'flexDirection': 'row', 'alignItems': 'flex-end', 'gap': '8px'}),            
+                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
+            ], style=STYLES["input_row"]),
             dmc.Space(h=10),     
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Background Model',
                 id={'type': 'bg_model', 'page': page_id},
                 data=background_models,
                 value='bg_hom3d',
                 clearable=False,
                 allowDeselect=False,
-            ),
+            ), "background_models"),
             dmc.Space(h=10),     
             fpc.pathway_input(page_id),
             # Small vertical space
@@ -92,18 +94,18 @@ layout = html.Div([
                 max=5,
                 step=1,
             ),
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Parametric Distance Model',
                 id={"type": "dd_model", "page": page_id},
                 data=parametric_models,
                 value='dd_gauss',
                 clearable=False,
                 allowDeselect=False,
-            ),
+            ), "distance_models"),
             dmc.Space(h=10),
             distance_slider(page_id),
             dmc.Space(h=10),
-            dmc.Button("Edit Dipolar Model", id={'type': 'open-model-edit-btn', 'page': page_id}, color="blue", variant='outline', className="mb-2 ms-1", leftSection=DashIconify(icon='material-symbols:edit', width=20)),
+            dmc.Button("Edit Dipolar Model", id={'type': 'open-model-edit-btn', 'page': page_id}, color="brand", variant='outline', className="mb-2 ms-1", leftSection=DashIconify(icon='material-symbols:edit', width=20)),
             
             dmc.Space(h=10),
             fpc.bootstrap_controls(page_id),
@@ -124,7 +126,7 @@ layout = html.Div([
                     fpcg.goodness_of_fit_tab_pagination(page_id),
                     fpcg.dipolar_spectrum_tab_pagination(page_id)
                 ),
-                ], style={'display': 'flex', 'flexDirection': 'column', 'height': 'calc(100vh - 160px)', 'gap': '12px'})
+                ], style=STYLES["results_column"])
         ], width=9) # dbc.col
 
         
@@ -242,7 +244,7 @@ def open_model_edit_modal(n_clicks, dataset_ids, bg_model_name, dd_model_name,
 )
 def queue_fit(n_clicks, dataset_ids, fit_options, model_params, bootstrap_enabled, bootstrap_samples, fit_name):
     if not dataset_ids:
-        fpc.notify('No Datasets', 'Please select between 2 and 5 datasets first.', 'mdi:alert-circle-outline', 'yellow')
+        fpc.notify('No Datasets', 'Please select between 2 and 5 datasets first.', 'mdi:alert-circle-outline', 'warning')
         return dash.no_update, dash.no_update
 
     session = get_session()
@@ -262,7 +264,7 @@ def queue_fit(n_clicks, dataset_ids, fit_options, model_params, bootstrap_enable
         'bootstrap_samples': bootstrap_samples,
     }
     job_id = create_job(job_type='population_fit', page=page_id, label=label, params=params)
-    fpc.notify('Fit Queued', f'Queued population fit for {label}.', 'mdi:clock-outline', 'blue')
+    fpc.notify('Fit Queued', f'Queued population fit for {label}.', 'mdi:clock-outline', 'brand')
     return dash.no_update, job_id
 
 
@@ -398,7 +400,7 @@ def save_fit(n_clicks, dataset_ids, dataset_store, fit_name):
     session.commit()
     session.close()
 
-    return dbc.Alert("Fit saved successfully!", color="success", duration=4000)
+    return dmc.Alert("Fit saved successfully!", color="success", duration=4000)
 
 @callback(
     Output({"type": "fit-dl-modal-not",'page': page_id}, "opened"),

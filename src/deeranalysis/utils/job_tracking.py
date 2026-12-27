@@ -37,7 +37,7 @@ def create_job(job_type, page, label, params=None):
     return job_id
 
 
-def update_job(job_id, status=None, message=None, error=None, result_data=None, saved=None):
+def update_job(job_id, status=None, message=None, error=None, result_data=None, saved=None, progress=None):
     session = get_session()
     job = session.query(Job).filter_by(id=job_id).first()
     if job is None:
@@ -45,6 +45,7 @@ def update_job(job_id, status=None, message=None, error=None, result_data=None, 
         return
     if status is not None:
         job.status = status
+        job.updated_at = datetime.now(timezone.utc)  # only here, as it is used to time the job
     if message is not None:
         job.message = message
     if error is not None:
@@ -53,7 +54,8 @@ def update_job(job_id, status=None, message=None, error=None, result_data=None, 
         job.result_data = to_jsonable(result_data)
     if saved is not None:
         job.saved = saved
-    job.updated_at = datetime.now(timezone.utc)
+    if progress is not None:
+        job.progress = progress
     session.commit()
     session.close()
 

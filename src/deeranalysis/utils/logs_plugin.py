@@ -243,13 +243,14 @@ def get_tracks_from_dataset(dataset, verbose=False):
 
 def dash_plot_update_from_tracks(tracks):
     import plotly.graph_objs as go
+    from deeranalysis.components.dmc_theme import colour_scheme_dark, colour_scheme_light
 
     current_fig={}
     current_fig['data'] = []
 
     for track in tracks:
-        trace_re = go.Scatter(x=track['X'], y=track['Y'].real, mode='lines', name='Re', marker=dict(size=5, color='black'))
-        trace_im = go.Scatter(x=track['X'], y=track['Y'].imag, mode='lines', name='Im', marker=dict(size=5, color='red'))
+        trace_re = go.Scatter(x=track['X'], y=track['Y'].real, mode='lines', name='Re', marker=dict(size=5, color=colour_scheme_dark[0]))
+        trace_im = go.Scatter(x=track['X'], y=track['Y'].imag, mode='lines', name='Im', marker=dict(size=5, color=colour_scheme_light[0]))
         current_fig['data'].append(trace_re)
         current_fig['data'].append(trace_im)
     return current_fig

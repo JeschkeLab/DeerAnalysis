@@ -36,7 +36,7 @@ p_model_links = {
     'dd_gengauss':   'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_gengauss.html',
     'dd_skewgauss':  'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_skewgauss.html',
     'dd_wormchain':  'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_wormchain.html',
-    'dd_wormcgauss': 'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_wormcgauss.html',
+    'dd_wormgauss':  'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_wormgauss.html',
     'dd_randcoil':   'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_randcoil.html',
 }
 
@@ -91,7 +91,7 @@ def _make_bound_input(value, bound_id, step, suffix, precision):
                 id=toggle_id,
                 size="sm",
                 variant="filled" if is_inf else "light",
-                color="blue",
+                color="brand",
                 w='auto',
             ),
             label="Toggle between finite value and infinity",
@@ -180,8 +180,8 @@ def create_model_edit_modal(page_id):
                 striped=True,
                 highlightOnHover=True,
             ),
-            dmc.Button("Save", id={'type': 'save-model-btn', 'page': page_id}, color="blue", mt="md"),
-            dmc.Text("", id={'type': 'param-save-error', 'page': page_id}, c="red", size="sm", mt="xs"),
+            dmc.Button("Save", id={'type': 'save-model-btn', 'page': page_id}, color="brand", mt="md"),
+            dmc.Text("", id={'type': 'param-save-error', 'page': page_id}, c="danger", size="sm", mt="xs"),
         ],
     )
 

@@ -62,6 +62,15 @@ def test_global_linked_modulation_depth(exps):
     assert ("mod" in params) == (len(exps) - n_5pulse > 1)
 
 
+def test_global_compactness():
+    datasets = [make_dataset("4pDEER"), make_dataset("DQC")]
+    r = np.linspace(2, 8, 60)
+    fit = deerlab_global_fitting(datasets, ["pr"], pathways=[1], r=r, compactness=True)
+    assert dl.diststats(r, fit.P[0])[0]["std"] == pytest.approx(0.3, abs=0.05)
+    with pytest.raises(ValueError, match="Compactness"):
+        deerlab_global_fitting(datasets, [], pathways=[1], r=r, compactness=True)
+
+
 @pytest.mark.parametrize("exps", MIXES)
 def test_population(exps):
     check_fit(deerlab_population_fitting([make_dataset(e) for e in exps], n_pops=2, pathways=[1, 5], r=R), exps)

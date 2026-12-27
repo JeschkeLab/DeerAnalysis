@@ -8,7 +8,15 @@ import os
 
 Base = declarative_base()
 
-DEFAULT_MAX_CACHED_JOBS = 20
+DEFAULT_MAX_CACHED_JOBS = 5
+CPU_CORES = os.cpu_count() or 1
+DEFAULT_MAX_WORKERS = max(1, CPU_CORES // 2)
+#: Arguments of `distance_axis` for fits of single and of several datasets. Finer steps fit narrow distributions better,
+#: but are much slower for global fits.
+DEFAULT_DISTANCE_AXES = {
+    "single": {"mode": "step", "step": 0.025, "points": 100},
+    "global": {"mode": "step", "step": 0.05, "points": 100},
+}
 
 fit_global_datasets = Table('fit_global_datasets', Base.metadata,
     Column('fit_id', Integer, ForeignKey('fits.id', ondelete='CASCADE'), primary_key=True),
@@ -99,6 +107,7 @@ class Job(Base):
     params = Column(JSON, nullable=True)          # serialized fit kwargs
     result_data = deferred(Column(JSON, nullable=True))  # serialized fit result once done; deferred (large)
     message = Column(String, nullable=True)
+    progress = Column(JSON, nullable=True)        # counts of finished fits, if the job runs several (see count_fits)
     error = Column(String, nullable=True)
     # Whether the result has been persisted as Fit row(s). No column default on purpose: rows
     # from before this column existed stay NULL and are treated as saved (they were auto-saved).
@@ -120,6 +129,9 @@ class Settings(Base):
     plot_theme = Column(String, nullable=True, default="auto")
     auto_save_fits = Column(Boolean, nullable=True, default=False)
     max_cached_jobs = Column(Integer, nullable=True, default=DEFAULT_MAX_CACHED_JOBS)
+    max_workers = Column(Integer, nullable=True)  # None: DEFAULT_MAX_WORKERS
+    link_pathways = Column(Boolean, nullable=True)  # None: True, see link_pathways in deerlab_options
+    distance_axes = Column(JSON, nullable=True)   # None: DEFAULT_DISTANCE_AXES
     
 # Database setup
 # db_path = 'sqlite:///deeranalysis.db'
@@ -183,6 +195,24 @@ def get_session():
         return None
     return Session()
 
+def get_database_usage():
+    """Returns the size of the database file in bytes, as {"total", "saved", "jobs", "deleted"}.
+
+    "deleted" is the empty space left by deleted entries, which SQLite reuses but does not give back.
+    """
+    session = get_session()
+    page_size, pages, free_pages, jobs = (session.execute(text(query)).scalar() for query in (
+        "PRAGMA page_size", "PRAGMA page_count", "PRAGMA freelist_count",
+        "SELECT COALESCE(SUM(LENGTH(CAST(result_data AS BLOB))), 0) FROM jobs"))
+    session.close()
+    total, deleted = pages * page_size, free_pages * page_size
+    return {"total": total, "saved": total - deleted - jobs, "jobs": jobs, "deleted": deleted}
+
+def compact_db():
+    """Rewrites the database file without the empty space left by deleted entries."""
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("VACUUM"))
+
 def get_appearance_settings():
     """Returns (color_scheme, ui_scale, plot_theme) from Settings, with defaults."""
     session = get_session()
@@ -211,19 +241,19 @@ def save_appearance_settings(color_scheme, ui_scale, plot_theme="auto"):
     session.commit()
 
 def get_job_settings():
-    """Returns (auto_save_fits, max_cached_jobs) from Settings, with defaults."""
+    """Returns (auto_save_fits, max_cached_jobs, max_workers) from Settings, with defaults."""
     session = get_session()
     if session is None:
-        return True, DEFAULT_MAX_CACHED_JOBS
+        return True, DEFAULT_MAX_CACHED_JOBS, DEFAULT_MAX_WORKERS
     settings = session.query(Settings).first()
     session.close()
     if not settings:
-        return True, DEFAULT_MAX_CACHED_JOBS
+        return True, DEFAULT_MAX_CACHED_JOBS, DEFAULT_MAX_WORKERS
     auto_save = settings.auto_save_fits if settings.auto_save_fits is not None else True
     max_cached = settings.max_cached_jobs if settings.max_cached_jobs is not None else DEFAULT_MAX_CACHED_JOBS
-    return bool(auto_save), int(max_cached)
+    return bool(auto_save), int(max_cached), min(settings.max_workers or DEFAULT_MAX_WORKERS, CPU_CORES)
 
-def save_job_settings(auto_save_fits, max_cached_jobs):
+def save_job_settings(auto_save_fits, max_cached_jobs, max_workers=None):
     session = get_session()
     if session is None:
         return
@@ -232,9 +262,64 @@ def save_job_settings(auto_save_fits, max_cached_jobs):
         settings = Settings()
     settings.auto_save_fits = bool(auto_save_fits)
     settings.max_cached_jobs = int(max_cached_jobs)
+    settings.max_workers = max_workers
     session.add(settings)
     session.commit()
     session.close()
+
+def get_distance_axes():
+    """Returns the settings of the distance axes, in the form of DEFAULT_DISTANCE_AXES."""
+    session = get_session()
+    if session is None:
+        return DEFAULT_DISTANCE_AXES
+    settings = session.query(Settings).first()
+    session.close()
+    return (settings and settings.distance_axes) or DEFAULT_DISTANCE_AXES
+
+def get_link_pathways():
+    """Returns whether equally likely pathways have the same amplitude by default."""
+    session = get_session()
+    if session is None:
+        return True
+    settings = session.query(Settings).first()
+    session.close()
+    return settings is None or settings.link_pathways is not False
+
+def save_fit_settings(distance_axes, link_pathways=True):
+    session = get_session()
+    if session is None:
+        return
+    settings = session.query(Settings).first() or Settings()
+    settings.distance_axes = distance_axes
+    settings.link_pathways = link_pathways
+    session.add(settings)
+    session.commit()
+    session.close()
+
+def reset_settings():
+    """Resets all settings to their defaults, except for the login of the logs API."""
+    session = get_session()
+    if session is None:
+        return
+    unset = {name: None for name in Settings.__table__.columns.keys() if name not in ("id", "logs_url", "logs_api_key")}
+    session.query(Settings).update(unset)
+    session.commit()
+    session.close()
+
+def delete_fits(fit_ids):
+    """Delete fits, and their links to other fits and datasets, from the database."""
+    fit_ids = list(fit_ids)
+    session = get_session()
+    try:
+        # The links would otherwise stay, and be picked up by a later fit that gets the same id
+        session.execute(fit_global_datasets.delete().where(fit_global_datasets.c.fit_id.in_(fit_ids)))
+        session.execute(fit_siblings.delete().where(
+            fit_siblings.c.fit_id.in_(fit_ids) | fit_siblings.c.sibling_fit_id.in_(fit_ids)))
+        session.query(Fit).filter(Fit.id.in_(fit_ids)).delete(synchronize_session=False)
+        session.commit()
+    finally:
+        session.close()
+
 
 def check_delays(dataset):
     """Checks that for a given dataset, the entries in the delay column cover 

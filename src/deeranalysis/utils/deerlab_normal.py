@@ -2,7 +2,8 @@ import numpy as np
 from scipy.optimize import curve_fit
 import deerlab as dl
 import matplotlib.pyplot as plt
-from deeranalysis.utils.deerlab_options import background_only_model, experiment_info, get_experiment_option
+from deeranalysis.utils.deerlab_options import add_linked_amplitudes, background_only_model, distance_axis, dists_stats_to_list, experiment_info, fit_to_dict, get_experiment_option, link_pathways
+from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 from scipy.integrate import cumulative_trapezoid
 import logging
 import importlib
@@ -93,6 +94,21 @@ def val_in_us(Param):
 
 
 
+def compactness_penalty(r, scale=1):
+    """Penalty for the compactness of the distance distribution ``P``.
+
+    Parameters
+    ----------
+    r : array_like
+        Distance axis in nm.
+    scale : float, optional
+        Factor for the range of the penalty weight, to match the weight of the data in the fit (default: 1).
+    """
+    penalty = dl.dipolarpenalty(None, r, 'compactness', 'icc')
+    penalty.weight.set(lb=5e-3 * scale, ub=2e-1 * scale)
+    return penalty
+
+
 def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', verbosity=0,
                  remove_crossing=True, bg_model=dl.bg_hom3d, **kwargs):
     """
@@ -179,12 +195,8 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
 
     # Find mask if needed
 
-    if "mask" in kwargs:
-        mask = kwargs["mask"]
-        noiselvl = dl.noiselevel(Vexp[mask])
-    else:
-        noiselvl = dl.noiselevel(Vexp)
-        mask=None
+    mask = kwargs.get("mask")
+    noiselvl = dl.noiselevel(Vexp if mask is None else Vexp[mask])
 
     # Determine the pathways
     est_MNR = MNR_estimate(Vexp,t,mask=mask)
@@ -230,16 +242,10 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
         
     experimentInfo = experiment_info(exp_opt, dataset, pathways, pulselength=pulselength)
 
-    if 'r' in kwargs:
-        r = kwargs.pop('r')
-        r_max = r.max()
-    else:
+    r = kwargs.pop('r', None)
+    if r is None:
         r_max = np.ceil(np.cbrt(t.max()*6**3/2))
-        if r_max > 11.5:
-            nPoints = 300
-        else:
-            nPoints = 150
-        r = np.linspace(1.5,r_max,nPoints)
+        r = distance_axis(1.5, r_max)
 
     # Default fit parameters
     defualt_fit_params = {'regparam':'bic','nnlsSolver':'qp'}
@@ -258,6 +264,7 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
         Vmodel = kwargs['Vmodel']
     else:
         Vmodel = dl.dipolarmodel(t, r, experiment=experimentInfo, Pmodel=model,Bmodel=bg_model,parametrization=parametrization)
+        Vmodel = link_pathways(Vmodel, dataset, kwargs.pop('link_pathways', None))
         Vmodel.pathways = pathways
         Vmodel.experimentInfo = experimentInfo
         Vmodel.pulselength = pulselength
@@ -271,16 +278,6 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
     if overrides := kwargs.pop('model_overrides', None):
         apply_model_overrides(Vmodel, overrides)
 
-    if compactness:
-        compactness_penalty = dl.dipolarpenalty(model, r, 'compactness', 'icc')
-        compactness_penalty.weight.set(lb=5e-3, ub=2e-1)
-        # compactness_penalty.weight.freeze(0.04)
-
-    else:
-        compactness_penalty = None
-
-
-
     # Cleanup extra args
     extra_args = ['tau1','tau2','tau3','exp_type','model','bg_model','compactness','ROI','verbosity','pulselength','Vmodel','parametrization']
     for arg in extra_args:
@@ -290,13 +287,14 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
     # Core 
     if verbosity > 1:
         print('Starting Fitting')
-    fit = dl.fit(Vmodel, Vexp, penalties=compactness_penalty, 
+    fit = dl.fit(Vmodel, Vexp, penalties=compactness_penalty(r) if compactness else None,
                  noiselvl=noiselvl,
                  verbose=verbosity,
                  **kwargs)
     if verbosity > 1:
         print('Fit complete')
-    mod_labels = re.findall(r"(lam\d*)'", str(fit.keys()))
+    add_linked_amplitudes(fit, pathways or [])
+    mod_labels = re.findall(r"(lam\d)'", str(fit.keys()))
     if mod_labels == []:
         mod_labels= ['mod']
 
@@ -333,6 +331,16 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
     
     
     return fit
+
+def fit_summary(fit):
+    """Dictionary of a fit from `deerlab_fitting` or `deernet2` with its statistics and warnings, for storage in the database."""
+    # DeerNet has no DeerLab model, so only its goodness of fit is checked
+    warnings = check_fit_results(fit, getattr(fit, "Vmodel", None))
+    return {**fit_to_dict(fit),
+            "dist_stats": dists_stats_to_list(*dl.diststats(fit.r, fit.P, fit.PUncert)),
+            "gof": fit.stats,
+            "warnings": warnings_to_dict(warnings)}
+
 
 def background_func(t, fit):
     Vmodel = fit.Vmodel
@@ -427,12 +435,8 @@ def deerlab_background_only(dataset, bg_model=dl.bg_hom3d, pathways=None, verbos
     Vexp /= Vexp.max()
 
     
-    if "mask" in kwargs:
-        mask = kwargs["mask"]
-        noiselvl = dl.noiselevel(Vexp[mask])
-    else:
-        noiselvl = dl.noiselevel(Vexp)
-        mask=None
+    mask = kwargs.get("mask")
+    noiselvl = dl.noiselevel(Vexp if mask is None else Vexp[mask])
     
     # Default fit parameters
     defualt_fit_params = {'regparam':'bic','nnlsSolver':'qp'}

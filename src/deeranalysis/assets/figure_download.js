@@ -31,20 +31,20 @@
         picker.id = 'pywv-fmt-picker';
         picker.style.cssText =
             'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);' +
-            'background:#fff;border-radius:8px;padding:20px 24px;' +
+            'background:var(--mantine-color-body);border-radius:8px;padding:20px 24px;' +
             'box-shadow:0 8px 32px rgba(0,0,0,0.2);z-index:9999;' +
             'font-family:system-ui,sans-serif;text-align:center;min-width:220px';
         picker.innerHTML =
-            '<p style="margin:0 0 16px;font-size:15px;font-weight:600;color:#212529">' +
+            '<p style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--mantine-color-text)">' +
                 'Save figure as&hellip;</p>' +
             '<div style="display:flex;gap:10px;justify-content:center">' +
                 '<button id="pywv-save-svg" style="' +
-                    'flex:1;padding:9px 0;cursor:pointer;border:1.5px solid #228be6;' +
-                    'color:#228be6;background:#fff;border-radius:6px;font-size:14px;' +
+                    'flex:1;padding:9px 0;cursor:pointer;border:1.5px solid var(--mantine-color-brand-outline);' +
+                    'color:var(--mantine-color-brand-outline);background:var(--mantine-color-body);border-radius:6px;font-size:14px;' +
                     'font-weight:600">SVG</button>' +
                 '<button id="pywv-save-png" style="' +
-                    'flex:1;padding:9px 0;cursor:pointer;border:1.5px solid #868e96;' +
-                    'color:#495057;background:#fff;border-radius:6px;font-size:14px">' +
+                    'flex:1;padding:9px 0;cursor:pointer;border:1.5px solid var(--mantine-color-default-border);' +
+                    'color:var(--mantine-color-text);background:var(--mantine-color-body);border-radius:6px;font-size:14px">' +
                     'PNG</button>' +
             '</div>';
 

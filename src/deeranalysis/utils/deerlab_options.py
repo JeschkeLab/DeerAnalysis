@@ -1,8 +1,22 @@
+from itertools import combinations
+
 import deerlab as dl
 import plotly.graph_objs as go
 import plotly.express.colors as colors
+from plotly.subplots import make_subplots
 import numpy as np
 import xarray as xr
+
+from deeranalysis.utils.database import get_link_pathways
+from deeranalysis.components.dmc_theme import PLOT_GREY, colour_scheme_dark, colour_scheme_light
+
+
+def distance_axis(r_min, r_max, mode="step", step=0.025, points=100):
+    """Distances from `r_min` to `r_max` in nm, with a fixed `step` or number of `points` depending on the `mode`."""
+    if mode == "points":
+        return np.linspace(r_min, r_max, points)
+    return np.arange(r_min, r_max + step / 2, step)
+
 
 regparam_options = [
     {"label": "Akaike information criterion (AIC)", "value": "aic"},
@@ -13,15 +27,19 @@ regparam_options = [
     {"label": "Empirical Bayesian method (EB)", "value": "eb"}
 ]
 
+#: "link" are two pathways which are equally likely, so that they have the same amplitude
 experiment_type_options = [
-    {"label": "Single Pathway", "value": "single", "max_pathways": 1, "delays": [], 'link': None},
-    {"label": "4-pulse DEER", "value": "4pDEER", "model": "ex_4pdeer", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "Single Pathway", "value": "single", "deernet": "deer", "max_pathways": 1, "delays": []},
+    {"label": "4-pulse DEER", "value": "4pDEER", "model": "ex_4pdeer", "deernet": "deer", "max_pathways": 4, "link": [2, 3], "delays": ['tau1', 'tau2']},
     {"label": "3-pulse DEER", "value": "3pDEER", "model": "ex_3pdeer", "max_pathways": 2, "delays": ['tau1']},
-    {"label": "5-pulse DEER", "value": "5pDEER", "model": "ex_fwd5pdeer", "max_pathways": 5, "recommended_pathways": [5], "delays": ['tau1', 'tau2', 'tau3']},
-    {"label": "RIDME", "value": "RIDME", "model": "ex_ridme", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "5-pulse DEER", "value": "5pDEER", "model": "ex_fwd5pdeer", "max_pathways": 5, "recommended_pathways": [5], "link": [2, 3], "delays": ['tau1', 'tau2', 'tau3']},
+    {"label": "RIDME", "value": "RIDME", "model": "ex_ridme", "deernet": "ridme", "max_pathways": 4, "link": [2, 3], "delays": ['tau1', 'tau2']},
     {"label": "SIFTER", "value": "SIFTER", "model": "ex_sifter", "max_pathways": 3, "delays": ['tau1', 'tau2']},
-    {"label": "DQC", "value": "DQC", "model": "ex_dqc", "max_pathways": 3, "delays": ['tau1', 'tau2', 'tau3']},
+    {"label": "DQC", "value": "DQC", "model": "ex_dqc", "max_pathways": 3, "link": [2, 3], "delays": ['tau1', 'tau2', 'tau3']},
     ]
+
+#: Experiment types which DeerNet has networks for
+deernet_experiments = [option['value'] for option in experiment_type_options if 'deernet' in option]
 
 def get_experiment_option(dataset, default='single'):
     """The experiment_type_options entry of a dataset, or that of the default type if it does not have a type."""
@@ -51,6 +69,32 @@ def experiment_info(option, dataset, pathways, **kwargs):
     return getattr(dl, option['model'])(*delays, pathways=pathways, **kwargs)
 
 
+def link_pathways(model, dataset, enabled=None):
+    """
+    Give equally likely pathways, e.g. 2 and 3, a single amplitude 'lam23', if the model of a dataset has both.
+
+    By default, this depends on the setting for it.
+    """
+    pair = get_experiment_option(dataset).get('link')
+    enabled = get_link_pathways() if enabled is None else enabled
+    if not pair or not enabled or any(f'lam{p}' not in model.signature for p in pair):
+        return model
+    a, b = pair
+    model = dl.link(model, **{f'lam{a}{b}': [f'lam{a}', f'lam{b}']})
+    getattr(model, f'lam{a}{b}').set(description=f'Amplitude of pathways #{a} and #{b}')
+    return model
+
+
+def add_linked_amplitudes(fit, pathways, suffix=''):
+    """Add the amplitude of each pathway, e.g. 'lam2' and 'lam3', to a fit in which these are linked as 'lam23'."""
+    for a, b in combinations(sorted(pathways), 2):
+        for name in (f'lam{a}{b}{suffix}', f'lam{a}{b}'):  # without suffix if it is also linked between datasets
+            if hasattr(fit, name):
+                setattr(fit, f'lam{a}{suffix}', getattr(fit, name))
+                setattr(fit, f'lam{b}{suffix}', getattr(fit, name))
+                break
+
+
 def background_only_model(dataset, bg_model, pathways=None):
     """
     Model of a signal with only a background, which decays from the refocusing time of each pathway.
@@ -59,7 +103,7 @@ def background_only_model(dataset, bg_model, pathways=None):
     """
     option = get_experiment_option(dataset)
     pathways = dataset_pathways(dataset, pathways or [1, *option.get('recommended_pathways', [])])
-    model = dl.dipolarbackgroundmodel(experiment_info(option, dataset, pathways), bg_model)
+    model = link_pathways(dl.dipolarbackgroundmodel(experiment_info(option, dataset, pathways), bg_model), dataset)
     if 'model' not in option:
         model.reftime.freeze(0)  # unknown without an experiment, and can't be told apart from the signal's scale
     if 'lam' not in bg_model.signature:
@@ -97,13 +141,9 @@ parametric_models = [
         {'label': 'Generalized Gaussian', 'value': 'dd_gengauss'},
         {'label': 'Skew Gaussian', 'value': 'dd_skewgauss'},
         {'label': 'Worm Chain', 'value': 'dd_wormchain'},
-        {'label': 'Gaussian Worm Chain', 'value': 'dd_wormcgauss'},
+        {'label': 'Gaussian Worm Chain', 'value': 'dd_wormgauss'},
         {'label': 'Random Coil', 'value': 'dd_randcoil'}
 ]
-colour_scheme_dark = ['#7C37DB','#DB7C17','#166122','#1785DB','#DB1766']
-colour_scheme_light = ['#A787D6',"#EDA659",'#67B875','#6BB5E8','#E867A8']
-
-
 
 def resolve_plot_template(color_scheme=None, plot_theme=None):
     """
@@ -144,13 +184,12 @@ def plotly_goodness_of_fit(results=None, index=None, legend_pos = 'right'):
     residuals = results.residuals[idx] if isinstance(results.residuals, list) else results.residuals
     noiselvl  = results.noiselvl[idx]  if isinstance(results.noiselvl, (list,np.ndarray))  else results.noiselvl
 
-    data_color =  colour_scheme_light[0] #"#3409b6"  # Default plotly blue
-    grey_color = "#ACACAC"  # Grey for confidence intervals
+    data_color =  colour_scheme_light[0]
 
     # Plot 1: Residuals with noise level and mean
     fig.add_trace(go.Scatter(x=t, y=residuals, mode='markers', name='Residuals', line={'color':data_color}), row=1, col=1)
-    fig.add_trace(go.Scatter(x=t, y=2*noiselvl*np.ones_like(t), mode='lines', name='2σ', line=dict(dash='dash',color=grey_color),showlegend=False), row=1, col=1)
-    fig.add_trace(go.Scatter(x=t, y=-2*noiselvl*np.ones_like(t),fill='tonexty', mode='lines', name='±2σ', line=dict(color=grey_color)), row=1, col=1)
+    fig.add_trace(go.Scatter(x=t, y=2*noiselvl*np.ones_like(t), mode='lines', name='2σ', line=dict(dash='dash',color=PLOT_GREY),showlegend=False), row=1, col=1)
+    fig.add_trace(go.Scatter(x=t, y=-2*noiselvl*np.ones_like(t),fill='tonexty', mode='lines', name='±2σ', line=dict(color=PLOT_GREY)), row=1, col=1)
     # fig.add_trace(go.Scatter(x=results.dataset.t, y=np.mean(results.residuals)*np.ones_like(results.dataset.t), mode='lines', name='Mean', line=dict(dash='dot')), row=1, col=1)
     fig.update_xaxes(title_text="Time (µs)", row=1, col=1)
 
@@ -177,8 +216,8 @@ def plotly_goodness_of_fit(results=None, index=None, legend_pos = 'right'):
     lags = lags[lags>-0.5]
     fig.add_trace(go.Scatter(x=lags, y=acorr, mode='lines', name='Residuals', line={'color':data_color}), row=1, col=3)
     threshold = 1.96/np.sqrt(len(residuals))
-    fig.add_trace(go.Scatter(x=lags, y=threshold*np.ones_like(lags), fill=None, mode='lines', line=dict(color=grey_color),showlegend=False), row=1, col=3)
-    fig.add_trace(go.Scatter(x=lags, y=-threshold*np.ones_like(lags), fill='tonexty', mode='lines', name='White Noise Confidence Region', line=dict(color=grey_color)), row=1, col=3,)
+    fig.add_trace(go.Scatter(x=lags, y=threshold*np.ones_like(lags), fill=None, mode='lines', line=dict(color=PLOT_GREY),showlegend=False), row=1, col=3)
+    fig.add_trace(go.Scatter(x=lags, y=-threshold*np.ones_like(lags), fill='tonexty', mode='lines', name='White Noise Confidence Region', line=dict(color=PLOT_GREY)), row=1, col=3,)
 
     # Set lower x lim
     fig.update_xaxes(range=[-0.5, maxLag],title_text="Lags", row=1, col=3)
@@ -288,6 +327,50 @@ def plotly_comparison(results, titles=None, offset=0.3, ci=95, show_ci=True, sho
                 fig.add_trace(go.Scatter(x=r, y=PUncert[:, 1], mode='lines', line=dict(width=0, color=colour_scheme_light[i]), legendgroup=titles[i], fill='tonexty', name=ci_label), row=1, col=2)
 
     return fig
+
+def autofit_colour(index):
+    """Colour of a fit in the autofit plot and table."""
+    palette = colour_scheme_dark + colors.qualitative.Dark24
+    return palette[index % len(palette)]
+
+
+def plotly_autofit(results=None, selection=()):
+    """
+    Overlay several fits of the same dataset in the time and distance domain.
+
+    Parameters
+    ----------
+    results : dict, optional
+        The data `t` and `V`, and a list of `fits` with `name`, `t`, `model`, `background`, `r`, `P_model` and the
+        confidence interval `ci` of P(r).
+    selection : list of int
+        Indices of the fits to plot.
+    """
+    fig = make_subplots(rows=1, cols=2, subplot_titles=["Time Domain", "Distance Distribution"], horizontal_spacing=0.1)
+    fig.update_layout(showlegend=False)  # the table shows the colours of the fits
+    fig.update_xaxes(title_text="Time (µs)", row=1, col=1)
+    fig.update_yaxes(title_text="Signal (a.u.)", row=1, col=1)
+    fig.update_xaxes(title_text="Distance (nm)", row=1, col=2)
+    fig.update_yaxes(title_text="P(r) (nm⁻¹)", row=1, col=2)
+    if not results:
+        return fig
+
+    fig.add_scatter(x=results["t"], y=results["V"], mode="markers", name="Data", marker={"color": "gray", "size": 4},
+                    row=1, col=1)
+    for i in selection:
+        fit = results["fits"][i]
+        style = {"name": fit["name"], "mode": "lines"}
+        line = {"color": autofit_colour(i), "width": 2}
+        fill = "rgba({}, {}, {}, 0.12)".format(*colors.hex_to_rgb(line["color"]))
+        lower, upper = np.transpose(fit["ci"])
+        fig.add_scatter(x=fit["t"], y=fit["model"], line=line, **style, row=1, col=1)
+        fig.add_scatter(x=fit["t"], y=fit["background"], line={**line, "width": 1, "dash": "dash"}, **style,
+                        row=1, col=1)
+        fig.add_scatter(x=fit["r"] + fit["r"][::-1], y=[*upper, *lower[::-1]], fill="toself", fillcolor=fill,
+                        line={"width": 0}, hoverinfo="skip", **style, row=1, col=2)
+        fig.add_scatter(x=fit["r"], y=fit["P_model"], line=line, **style, row=1, col=2)
+    return fig
+
 
 def plotly_deerlab(fitresult=None, orientation='h', index=None,
                     showPathways=False, showPopulation=False,linewidth=3,
@@ -652,7 +735,7 @@ def build_model_data(dataset, bg_model_name, pathways, r_range,
         t = t / 1e3  # ns → µs
 
     if r_range is not None:
-        r = np.linspace(r_range[0], r_range[1], 100)
+        r = distance_axis(*r_range)
 
     if r_range is None: # background only
         if bg_model_name is None or bg_model_name == 'none':
@@ -670,8 +753,7 @@ def build_model_data(dataset, bg_model_name, pathways, r_range,
         if p_model is None:
             p_model = getattr(dl, p_model_name, None) if p_model_name else None
 
-        Vmodel = dl.dipolarmodel(t, r, experiment=exp_info,
-                                Bmodel=bg_model, Pmodel=p_model)
+        Vmodel = link_pathways(dl.dipolarmodel(t, r, experiment=exp_info, Bmodel=bg_model, Pmodel=p_model), dataset)
 
     return {
         'params': model_params_to_dict(Vmodel, existing_overrides),

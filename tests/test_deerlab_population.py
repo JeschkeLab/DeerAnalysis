@@ -15,7 +15,7 @@ def datasets():
     twostate_A.attrs.update({'title':'twostate_A', 'tau1':400, 'tau2':3600, 'exp_type': '4pDEER'})
     twostate_B.attrs.update({'title':'twostate_B', 'tau1':400, 'tau2':3600, 'exp_type': '4pDEER'})
     twostate_A= twostate_A.assign_coords(t = (twostate_A.coords['X']+ 0.2))
-    twostate_B= twostate_A.assign_coords(t = (twostate_B.coords['X']+ 0.2))
+    twostate_B= twostate_B.assign_coords(t = (twostate_B.coords['X']+ 0.2))
     return [twostate_A, twostate_B]
 
 

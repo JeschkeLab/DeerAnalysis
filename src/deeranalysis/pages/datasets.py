@@ -14,9 +14,10 @@ from deeranalysis.utils import create_subplot_figure,dataarray_from_database_ent
 from deeranalysis.utils.deerlab_options import plotly_deerlab
 from deeranalysis.components.data_viewer import plot_upload
 from deeranalysis.components.download_modal import create_dataset_download_modal, create_fit_download_modal
-from deeranalysis.components.metadata_table import build_metadata_section,metadata_long_values_model
+from deeranalysis.components.fits_table import fits_table
+from deeranalysis.components.metadata_table import metadata_view, metadata_table
 
-import json
+from deeranalysis.components.dmc_theme import STYLES
 dash.register_page(__name__, path='/')
 page_id = "datasets-page"
 
@@ -45,7 +46,7 @@ columnDefs = [
         "cellRendererParams": {
             "leftIcon": "mdi:open-in-new",
             "rightIcon": "mdi:download-outline",
-            "color": "blue",
+            "color": "brand",
             "size": "sm",
             "radius": "sm",
         },
@@ -68,7 +69,7 @@ fits_columnDefs = [
         "cellRendererParams": {
             "leftIcon": "mdi:open-in-new",
             "rightIcon": "mdi:download-outline",
-            "color": "blue",
+            "color": "brand",
             "size": "sm",
             "radius": "sm",
         },
@@ -84,10 +85,8 @@ layout = html.Div([
     dmc.Divider(mb="lg"),
 
     dcc.Location(id="datasets-redirect", refresh=True),
-    dcc.Store(id="metadata-modal-store", data=""),
     create_dataset_download_modal(page_id = page_id),
     create_fit_download_modal(page_id = page_id),
-    metadata_long_values_model(page_id),
 
     dbc.Row([
         dbc.Col([
@@ -96,13 +95,14 @@ layout = html.Div([
             #     dbc.Col([dbc.Button("Refresh", id="refresh-datasets-btn", color="primary", size="sm", n_clicks=0)], width="auto"),
             # ], className="align-items-center g-2 mb-2"),
             dmc.Group([dmc.Title("Existing Datasets", order=3),
-                       dmc.ActionIcon(DashIconify(icon="mdi:refresh", width=18), id="refresh-datasets-btn", variant="outline", color="blue",n_clicks=0)], mb="md"),
+                       dmc.ActionIcon(DashIconify(icon="mdi:refresh", width=18), id="refresh-datasets-btn", variant="outline", color="brand",n_clicks=0)], mb="md"),
             html.Div(
                 dag.AgGrid(
                     id="datasets_table",
                     columnDefs=columnDefs,
                     defaultColDef={"sortable": True, "resizable": True},
                     rowData=[],
+                    getRowId="params.data.id",
                     className="ag-theme-alpine",
                     columnSize="sizeToFit",
                     style={"height": "100%", "width": "100%"},
@@ -136,23 +136,13 @@ layout = html.Div([
                         ]),
                         dmc.TabsPanel(
                             value="fits",
-                            children=html.Div(
-                                dag.AgGrid(
-                                    id="datasets_details_table",
-                                    columnDefs=fits_columnDefs,
-                                    defaultColDef={"sortable": True, "resizable": True},
-                                    rowData=[],
-                                    className="ag-theme-alpine",
-                                    columnSize="sizeToFit",
-                                    style={"height": "28vh", "width": "100%"},
-                                ),
-                            ),
+                            children=fits_table(page_id, fits_columnDefs, height="calc(28vh - 40px)"),
                         ),
                         dmc.TabsPanel(
                             value="metadata",
                             children=html.Div(
                                 id="metadata-content",
-                                style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
+                                style=STYLES["metadata"],
                             ),
                         ),
                     ],
@@ -226,15 +216,14 @@ def toggle_collapse(n_clicks, is_open):
 
 
 @callback(
-    Output("datasets_details_table", "rowData"),
+    Output({"type": "fits-table", "page": page_id}, "rowData"),
     Output("metadata-content", "children"),
-    Output("metadata-modal-store", "data"),
     Input("datasets_table", "selectedRows"),
     prevent_initial_call=True,
 )
 def populate_details(selected_rows):
     if not selected_rows:
-        return [], html.P("No dataset selected.", className="text-muted"), {}
+        return [], html.P("No dataset selected.", className="text-muted")
 
     dataset_title = selected_rows[0].get('Title')
     dataset_id = selected_rows[0].get('id')
@@ -248,7 +237,7 @@ def populate_details(selected_rows):
 
     if not dataset:
         session.close()
-        return [], html.P("Dataset not found.", className="text-muted"), {}
+        return [], html.P("Dataset not found.", className="text-muted")
 
     # --- Fits tab ---
     fits_data = []
@@ -265,32 +254,15 @@ def populate_details(selected_rows):
             })
 
     # --- Metadata tab ---
-    metadata_children, long_values_store = build_metadata_section(dataset)
+    delays = [(name, f"{value} ns") for name, value in (dataset.delays or {}).items()]
+    metadata = [
+        html.Div(metadata_view(dataset.meta, page_id)),
+        dmc.Title("Delays", order=5, mt="md", mb="xs"),
+        metadata_table(delays) if delays else html.P("No delays available.", className="text-muted"),
+    ]
 
     session.close()
-    return (
-        fits_data,
-        metadata_children,
-        long_values_store,
-    )
-
-
-@callback(
-    Output({"type": "metadata-value-modal",'page': page_id}, "opened", allow_duplicate=True),
-    Output({"type":"metadata-value-modal-text",'page': page_id}, "value", allow_duplicate=True),
-    Input({"type": "metadata-show-btn", "key": dash.ALL}, "n_clicks"),
-    State("metadata-modal-store", "data"),
-    prevent_initial_call=True,
-)
-def open_metadata_modal(n_clicks_list, store_data):
-    ctx = dash.callback_context
-    if not ctx.triggered or not any(n for n in (n_clicks_list or []) if n):
-        return dash.no_update, dash.no_update
-
-    triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
-    key = json.loads(triggered_id)["key"]
-    full_value = (store_data or {}).get(key, "Value not found.")
-    return True, full_value
+    return fits_data, metadata
 
 
 @callback(
@@ -327,19 +299,14 @@ def update_graph_on_selection(selected_rows):
     Output({"type": "dataset-dl-modal",'page': page_id}, "opened"),
     Output({"type": "dataset-dl-store",'page': page_id}, "data"),
     Input("datasets_table", "cellRendererData"),
-    State("datasets_table","rowData"),
     prevent_initial_call=True,
 )
-def dataset_buttons(cellRendererData,rowData):
+def dataset_buttons(cellRendererData):
     """Navigate to the dataset detail page when the Open button is clicked."""
     if cellRendererData is None or cellRendererData.get('colId') != 'Open':
         return dash.no_update
     action = (cellRendererData.get('value') or {}).get('action')
-    rowIndex = cellRendererData.get('rowIndex', None)
-    selected_row = rowData[rowIndex] if rowIndex is not None and rowIndex < len(rowData) else None
-    ds_id = selected_row.get('id') if selected_row else None
-    if ds_id is None:
-        return dash.no_update
+    ds_id = int(cellRendererData['rowId'])
     if action != 'left':  # only "open" navigates; "download" can be handled separately
         return dash.no_update, True, ds_id
 
@@ -349,24 +316,29 @@ def dataset_buttons(cellRendererData,rowData):
     Output("datasets-redirect", "pathname",allow_duplicate=True),
     Output({"type": "fit-dl-modal",'page': page_id}, "opened"),
     Output({"type": "fit-dl-store",'page': page_id}, "data"),
-    Input("datasets_details_table", "cellRendererData"),
-    State("datasets_details_table","rowData"),
+    Input({"type": "fits-table", "page": page_id}, "cellRendererData"),
     prevent_initial_call=True,
 )
-def fit_buttons(cellRendererData,rowData):
+def fit_buttons(cellRendererData):
     """Navigate to the dataset detail page when the Open button is clicked."""
     if cellRendererData is None or cellRendererData.get('colId') != 'Open':
         return dash.no_update
     action = (cellRendererData.get('value') or {}).get('action')
-    rowIndex = cellRendererData.get('rowIndex', None)
-    selected_row = rowData[rowIndex] if rowIndex is not None and rowIndex < len(rowData) else None
-    ds_id = selected_row.get('id') if selected_row else None
-    if ds_id is None:
-        return dash.no_update
+    ds_id = int(cellRendererData['rowId'])
     if action != 'left':  # only "open" navigates; "download" can be handled separately
         return dash.no_update, True, ds_id
 
     return f'/fit/{ds_id}', dash.no_update, dash.no_update
-def update_fit_table():
-    # This function can be called after adding/removing fits to update the fit table in the collapse section
-    pass
+
+
+@callback(
+    Output("datasets_table", "rowTransaction"),
+    Input({"type": "fits-table", "page": page_id}, "rowData"),
+    State("datasets_table", "selectedRows"),
+    prevent_initial_call=True,
+)
+def update_fit_count(fits, selected_rows):
+    """Update the number of fits of the selected dataset after fits were deleted."""
+    if not selected_rows or selected_rows[0]["# Fits"] == len(fits):
+        return dash.no_update
+    return {"update": [{**selected_rows[0], "# Fits": len(fits)}]}

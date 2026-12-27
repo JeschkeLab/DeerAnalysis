@@ -11,8 +11,7 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from deerlab import correctphase
-colour_scheme_dark = ['#7C37DB','#DB7C17','#166122']
-colour_scheme_light = ['#A787D6',"#EDA659",'#67B875']
+from deeranalysis.components.dmc_theme import colour_scheme_dark, colour_scheme_light
 
 
 def data_viewer_layout(page_id, title="Dataset Viewer",correct_phase=True,masking_enabled=False, inital_figure=None):
@@ -61,7 +60,7 @@ def data_viewer_layout(page_id, title="Dataset Viewer",correct_phase=True,maskin
                 dmc.Button(
                     "Mask Selected",
                     id={'type': 'mask-selected-btn', 'page': page_id},
-                    color="orange",
+                    color="warning",
                     size="sm",
                     variant="light",
                     leftSection=DashIconify(icon="mdi:eye-off-outline", width=16),
@@ -74,7 +73,7 @@ def data_viewer_layout(page_id, title="Dataset Viewer",correct_phase=True,maskin
                     variant="subtle",
                     leftSection=DashIconify(icon="mdi:close-circle-outline", width=16),
                 ),
-                dmc.Badge(id={'type': 'masked-count-badge', 'page': page_id}, color="orange", variant="light", size="sm"),
+                dmc.Badge(id={'type': 'masked-count-badge', 'page': page_id}, color="warning", variant="light", size="sm"),
             ], mt="xs", mb="md"),
         ),
     ])

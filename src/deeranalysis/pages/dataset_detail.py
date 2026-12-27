@@ -6,21 +6,21 @@ import dash
 from dash import html, dcc, callback, Input, Output, State
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
-import dash_ag_grid as dag
 from dash_iconify import DashIconify
 import plotly.graph_objs as go
 import numpy as np
-import json
 import datetime as dt
 from deeranalysis.utils.database import get_session, Dataset, Fit, check_delays
 from sqlalchemy.orm import selectinload
 from deeranalysis.utils import create_subplot_figure
-from deeranalysis.components.metadata_table import build_metadata_section,build_delays_table, metadata_long_values_model,build_delays_AGgrid,delays_columnDefs
+from deeranalysis.components.fits_table import fits_table
+from deeranalysis.components.metadata_table import metadata_view, build_delays_AGgrid, delays_columnDefs
 from deeranalysis.components.download_modal import create_fit_download_modal, create_dataset_download_modal
 from deeranalysis.utils.deerlab_options import experiment_type_options
 from deeranalysis.utils.deerlab_fitwarnings import warnings_from_dict, count_by_level
 
 from deeranalysis.components.data_viewer import plot_upload,data_viewer_layout
+from deeranalysis.components.dmc_theme import PLOT_GREY, STYLES
 dash.register_page(__name__, path_template="/dataset/<dataset_id>")
 page_id = "dataset-detail"
 # ---------------------------------------------------------------------------
@@ -40,7 +40,7 @@ fits_columnDefs = [
         "cellRendererParams": {
             "leftIcon": "mdi:open-in-new",
             "rightIcon": "mdi:download-outline",
-            "color": "blue",
+            "color": "brand",
             "size": "sm",
             "radius": "sm",
         },
@@ -75,11 +75,8 @@ def layout(dataset_id=None):
 
     # ---- prepare data -------------------------------------------------------
     fits_rows = _build_fits_rows(dataset)
-    meta_str   = json.dumps(dataset.meta,   indent=2) if dataset.meta   else "{}"
-    delays_str = json.dumps(dataset.delays, indent=2) if dataset.delays else "{}"
     created_str = str(dataset.created_at) if dataset.created_at else ""
 
-    metadata_children, long_values_store = build_metadata_section(dataset,delays=False)  # Pre-build metadata section to populate long_values_store for modals
     delays_children = build_delays_AGgrid(dataset,page_id,False) if dataset.delays else html.P("No delays available.", className="text-muted")
     tmin = np.min(dataset.t)*1e3 if dataset.t else 0
 
@@ -105,11 +102,9 @@ def layout(dataset_id=None):
     return html.Div([
         dcc.Store(id="dd-dataset-id", data=int(dataset_id)),
         dcc.Store(id={'type': 'dataset-store', 'page': page_id}, data=initial_store),
-        metadata_long_values_model(page_id),
         create_dataset_download_modal(page_id=page_id),
         create_fit_download_modal(page_id=page_id),
         dcc.Location(id="dd-redirect", refresh=True),
-        dcc.Store(id={"type":"metadata-modal-store","page":page_id}, data=long_values_store),  # Store for long metadata values for modals
         dmc.Modal(
             id="dd-delete-modal",
             title="Confirm Deletion",
@@ -117,7 +112,7 @@ def layout(dataset_id=None):
                 html.P("Are you sure you want to delete this dataset and all associated fits? This action cannot be undone."),
                 dmc.Group([
                     dmc.Button("Cancel", id="dd-cancel-delete-btn"),
-                    dmc.Button("Delete", id="dd-confirm-delete-btn", color="red"),
+                    dmc.Button("Delete", id="dd-confirm-delete-btn", color="danger"),
                 ], justify="flex-end", mt="md"),
             ],
             centered=True,
@@ -140,13 +135,13 @@ def layout(dataset_id=None):
             dmc.Button(
                 "Download",
                 id="dd-download-btn",
-                color="blue",
+                color="brand",
                 leftSection=DashIconify(icon="mdi:download", width=18),
             ),
             dmc.ActionIcon(
                 DashIconify(icon="mdi:trash", width=18),
                 variant="outline",
-                color="red",
+                color="danger",
                 id="dd-delete-btn",
             ),
         ], mb="md", align="center"),
@@ -198,7 +193,6 @@ def layout(dataset_id=None):
                                 readOnly=True,
                                 variant="default",
                                 valueFormat = "YYYY-MM-DD HH:mm:ss",
-                                # styles={"input": {"backgroundColor": "#fff", "color": "#212529", "opacity": 1, "cursor": "default"}},
                             ),
                             span=6,
                         ),
@@ -226,26 +220,14 @@ def layout(dataset_id=None):
                          dmc.Space(h=10),  
                          delays_children],
                         id="delays-content",
-                        style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
+                        style=STYLES["metadata"],
                     ),
                 ], p="md", mb="md", withBorder=True, radius="md"),
 
                 # Metadata
                 dmc.Paper([
                     dmc.Title("Metadata", order=4, mb="sm"),
-                    # dmc.Textarea(
-                    #     id="dd-metadata",
-                    #     value=meta_str,
-                    #     autosize=True,
-                    #     minRows=4,
-                    #     maxRows=16,
-                    #     style={"fontFamily": "monospace", "width": "100%"},
-                    # ),
-                    html.Div(
-                        metadata_children,
-                        id="metadata-content",
-                        style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
-                    ),
+                    html.Div(metadata_view(dataset.meta, page_id)),
                 ], p="md", mb="md", withBorder=True, radius="md"),
 
                 
@@ -263,20 +245,12 @@ def layout(dataset_id=None):
                 # Fits table
                 dmc.Paper([
                     dmc.Title("Fits", order=4, mb="sm"),
-                    dag.AgGrid(
-                        id="dd-fits-table",
-                        columnDefs=fits_columnDefs,
-                        defaultColDef={"sortable": True, "resizable": True},
-                        rowData=fits_rows,
-                        className="ag-theme-alpine",
-                        columnSize="sizeToFit",
-                        style={"height": "220px", "width": "100%"},
-                    ),
+                    fits_table(page_id, fits_columnDefs, fits_rows),
                 ], p="md", mb="md", withBorder=True, radius="md"),
 
             ], md=6),
         ]),
-    ], style={"padding": "20px"})
+    ], style=STYLES["page"])
 
 
 # ---------------------------------------------------------------------------
@@ -297,8 +271,8 @@ def _error_page(message: str):
             ),
             dmc.Title("Dataset Not Found", order=2),
         ], mb="md"),
-        dmc.Alert(message, color="red", title="Error"),
-    ], style={"padding": "20px"})
+        dmc.Alert(message, color="danger", title="Error"),
+    ], style=STYLES["page"])
 
 
 def _build_fits_rows(dataset):
@@ -355,13 +329,13 @@ def _build_signal_figure(dataset, tmin=0, masked_indices=None):
             fig.add_trace(go.Scatter(
                 x=t[masked], y=V.real[masked],
                 mode="markers", name="Masked (Real)",
-                marker=dict(size=8, color="rgba(180,180,180,0.4)"),
+                marker=dict(size=8, color=PLOT_GREY, opacity=0.4),
                 hovertemplate="<b>Masked (Real)</b><br>t=%{x:.3f}<br>V=%{y:.4f}<extra></extra>",
             ))
             fig.add_trace(go.Scatter(
                 x=t[masked], y=V.imag[masked],
                 mode="markers", name="Masked (Imag)",
-                marker=dict(size=8, color="rgba(180,180,180,0.4)"),
+                marker=dict(size=8, color=PLOT_GREY, opacity=0.4),
                 hovertemplate="<b>Masked (Imag)</b><br>t=%{x:.3f}<br>V=%{y:.4f}<extra></extra>",
             ))
         fig.update_layout(
@@ -421,14 +395,14 @@ def delete_dataset(n_clicks,dataset_id):
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found in the database.", "red", "Delete Error")
+            return _alert("Dataset not found in the database.", "danger", "Delete Error")
 
         session.delete(dataset)
         session.commit()
         session.close()
         return dcc.Location(pathname="/", id="dd-redirect-home"), False
     except Exception as exc:
-        return _alert(f"Error deleting dataset: {exc}", "red", "Delete Error"), False
+        return _alert(f"Error deleting dataset: {exc}", "danger", "Delete Error"), False
     
 
 @callback(
@@ -486,7 +460,7 @@ def save_basic_info(n_clicks, dataset_id, name, project, sample, exp,measured_at
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found in the database.", "red", "Save Error")
+            return _alert("Dataset not found in the database.", "danger", "Save Error")
 
         dataset.name    = name    or dataset.name
         dataset.project = project or ""
@@ -498,9 +472,9 @@ def save_basic_info(n_clicks, dataset_id, name, project, sample, exp,measured_at
         check_delays(dataset)
         session.commit()
         session.close()
-        return _alert("Basic information saved successfully.", "green", "Saved")
+        return _alert("Basic information saved successfully.", "success", "Saved")
     except Exception as exc:
-        return _alert(f"Error saving basic information: {exc}", "red", "Save Error")
+        return _alert(f"Error saving basic information: {exc}", "danger", "Save Error")
     
 
 @callback(
@@ -539,7 +513,7 @@ def save_delays(n_clicks,dataset_id,rowData,tmin):
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found in the database.", "red", "Save Error")
+            return _alert("Dataset not found in the database.", "danger", "Save Error")
         new_delays = {row["parameter"]: row["value"] for row in rowData}
         dataset.delays = new_delays
         t = np.array(dataset.t)
@@ -553,27 +527,9 @@ def save_delays(n_clicks,dataset_id,rowData,tmin):
         
         session.commit()
         session.close()
-        return _alert("Delays saved successfully.", "green", "Saved")#,0
+        return _alert("Delays saved successfully.", "success", "Saved")#,0
     except Exception as exc:
-        return _alert(f"Error saving delays: {exc}", "red", "Save Error")#,dash.no_update
-
-@callback(
-    Output({"type": "metadata-value-modal",'page': page_id}, "opened", allow_duplicate=True),
-    Output({"type": "metadata-value-modal-text",'page': page_id}, "value", allow_duplicate=True),
-    Input({"type": "metadata-show-btn", "key": dash.ALL}, "n_clicks"),
-    State({"type": "metadata-modal-store",'page': page_id}, "data"),
-    prevent_initial_call=True,
-)
-def open_metadata_modal(n_clicks_list, store_data):
-    ctx = dash.callback_context
-    if not ctx.triggered or not any(n for n in (n_clicks_list or []) if n):
-        return dash.no_update, dash.no_update
-
-    triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
-    key = json.loads(triggered_id)["key"]
-    full_value = (store_data or {}).get(key, "Value not found.")
-    return True, full_value
-
+        return _alert(f"Error saving delays: {exc}", "danger", "Save Error")#,dash.no_update
 
 @callback(
     Output({'type': 'dataset-store', 'page': page_id}, 'data', allow_duplicate=True),
@@ -605,20 +561,15 @@ def rebuild_signal_figure_dd(store, masking_enabled):
     Output("dd-redirect", "pathname"),
     Output({"type": "fit-dl-modal", 'page': page_id}, "opened", allow_duplicate=True),
     Output({"type": "fit-dl-store", 'page': page_id}, "data", allow_duplicate=True),
-    Input("dd-fits-table", "cellRendererData"),
-    State("dd-fits-table", "rowData"),
+    Input({"type": "fits-table", "page": page_id}, "cellRendererData"),
     prevent_initial_call=True,
 )
-def fit_buttons(cellRendererData, rowData):
+def fit_buttons(cellRendererData):
     """Navigate to the fit page or open the download modal."""
     if cellRendererData is None or cellRendererData.get('colId') != 'Open':
         return dash.no_update
     action = (cellRendererData.get('value') or {}).get('action')
-    rowIndex = cellRendererData.get('rowIndex', None)
-    selected_row = rowData[rowIndex] if rowIndex is not None and rowIndex < len(rowData) else None
-    fit_id = selected_row.get('id') if selected_row else None
-    if fit_id is None:
-        return dash.no_update
+    fit_id = int(cellRendererData['rowId'])
     if action != 'left':  # right button -> download
         return dash.no_update, True, fit_id
     return f'/fit/{fit_id}', dash.no_update, dash.no_update
@@ -638,7 +589,7 @@ def dd_save_mask(_, store, dataset_id):
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found.", "red", "Save Error")
+            return _alert("Dataset not found.", "danger", "Save Error")
 
         n = len(dataset.t)
         mask = [True] * n
@@ -649,6 +600,6 @@ def dd_save_mask(_, store, dataset_id):
         session.commit()
         session.close()
         masked_count = sum(1 for v in mask if not v)
-        return _alert(f"Mask saved — {masked_count} point(s) masked.", "green", "Saved")
+        return _alert(f"Mask saved — {masked_count} point(s) masked.", "success", "Saved")
     except Exception as exc:
-        return _alert(f"Error saving mask: {exc}", "red", "Save Error")
+        return _alert(f"Error saving mask: {exc}", "danger", "Save Error")

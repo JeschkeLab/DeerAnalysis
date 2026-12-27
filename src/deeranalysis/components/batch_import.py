@@ -8,10 +8,12 @@ from dash_iconify import DashIconify
 import numpy as np
 
 from deeranalysis.components.data_viewer import data_viewer_layout, plot_upload
-from deeranalysis.components.metadata_table import build_metadata_section_datarray, metadata_long_values_model
+from deeranalysis.components.metadata_table import metadata_section
 from deeranalysis.utils.deerlab_options import experiment_type_options
+from deeranalysis.components.help_modal import with_help
 from deeranalysis.utils.file_parser import group_uploaded_files, parse_file_group
 import deeranalysis.components.dataset_form as df  # registers shared MATCH callbacks
+from deeranalysis.components.dmc_theme import STYLES
 
 
 def batch_import_layout():
@@ -21,21 +23,13 @@ def batch_import_layout():
         dcc.Upload(
             id='batch-upload-data',
             children=dmc.Group([
-                DashIconify(icon="material-symbols:upload-file-outline", width=36, color="var(--mantine-color-blue-6)"),
+                DashIconify(icon="material-symbols:upload-file-outline", width=36, color="var(--mantine-color-brand-6)"),
                 dmc.Stack([
                     dmc.Text("Drag and drop many files or click to select", size="sm", fw=500),
                     dmc.Text(".DSC/.DTA (Bruker BES3T) or .h5 (HDF5) — select all files at once", size="xs", c="dimmed"),
                 ], gap=2),
             ], px="md", py="sm"),
-            style={
-                'width': '100%',
-                'borderWidth': '2px',
-                'borderStyle': 'dashed',
-                'borderRadius': 'var(--mantine-radius-sm)',
-                'borderColor': 'var(--mantine-color-blue-3)',
-                'backgroundColor': 'var(--mantine-color-blue-light)',
-                'cursor': 'pointer',
-            },
+            style=STYLES["dropzone"],
             multiple=True, className="mb-2",
         ),
 
@@ -58,7 +52,7 @@ def batch_import_layout():
         ),
 
         dmc.Group([
-            dmc.Button("Save All", id='batch-save-all-btn', color='blue', size='lg', mt='lg',
+            dmc.Button("Save All", id='batch-save-all-btn', color='brand', size='lg', mt='lg',
                        leftSection=DashIconify(icon="mdi:content-save-all-outline", width=18)),
         ], justify='flex-end'),
 
@@ -78,7 +72,7 @@ def _card(index, title, dataset_store):
             ),
             dmc.Group([
                 dmc.Box(
-                    dmc.Sparkline(data=V, color="blue", h=60, w="100%", curveType="linear", strokeWidth=1.5, fillOpacity=0),
+                    dmc.Sparkline(data=V, color="brand", h=60, w="100%", curveType="linear", strokeWidth=1.5, fillOpacity=0),
                     style={'width': '200px', 'flexShrink': 0},
                 ),
                 dmc.Stack([
@@ -92,7 +86,7 @@ def _card(index, title, dataset_store):
                         dmc.ActionIcon(
                             DashIconify(icon="mdi:trash-can-outline", width=16),
                             id={'type': 'batch-remove-btn', 'page': page},
-                            variant="subtle", color="red", size="sm",
+                            variant="subtle", color="danger", size="sm",
                         ),
                     ], justify="space-between", wrap="nowrap", gap="xs"),
                     dmc.Group([
@@ -104,7 +98,7 @@ def _card(index, title, dataset_store):
                             data=experiment_type_options, size="xs", style={'flex': 1},
                         ),
                     ], gap="xs", grow=True, wrap="nowrap"),
-                    dmc.Text(id={'type': 'batch-tmin-warning', 'page': page}, size="xs", c="yellow.9"),
+                    dmc.Text(id={'type': 'batch-tmin-warning', 'page': page}, size="xs", c="warning"),
                 ], gap="xs", style={'flex': 1}),
             ], align="center", wrap="nowrap", gap="md"),
         ],
@@ -126,10 +120,10 @@ def _error_card(index, title, message):
                 dmc.ActionIcon(
                     DashIconify(icon="mdi:trash-can-outline", width=16),
                     id={'type': 'batch-remove-btn', 'page': page},
-                    variant="subtle", color="red", size="sm",
+                    variant="subtle", color="danger", size="sm",
                 ),
             ], justify="space-between", wrap="nowrap", gap="xs", mb="xs"),
-            dmc.Alert(message, color="red", variant="light"),
+            dmc.Alert(message, color="danger", variant="light"),
         ],
         id={'type': 'batch-card', 'page': page},
         withBorder=True, p="xs", radius="md",
@@ -138,7 +132,6 @@ def _error_card(index, title, message):
 
 def _item_modal(index, title, dataset_store, delays_data, tmin):
     page = f'batch-{index}'
-    metadata_children, long_values_store = build_metadata_section_datarray(dataset_store['attrs'], page=page)
     return dmc.Modal(
         id={'type': 'batch-modal', 'page': page},
         title=f"Edit Dataset — {title}",
@@ -146,9 +139,7 @@ def _item_modal(index, title, dataset_store, delays_data, tmin):
         opened=False,
         children=dmc.Grid([
             dmc.GridCol([
-                metadata_long_values_model(page),
                 dcc.Store(id={'type': 'dataset-store', 'page': page}, data=dataset_store),
-                dcc.Store(id={'type': 'metadata-modal-store', 'page': page}, data=long_values_store),
                 dmc.Autocomplete(id={'type': 'project-name', 'page': page}, label="Project Name", mb="sm"),
                 dmc.Autocomplete(id={'type': 'sample-name', 'page': page}, label="Sample Name", mb="sm"),
                 dmc.TextInput(id={'type': 'dataset-name', 'page': page}, label="Dataset Name", value=title, mb="sm"),
@@ -160,11 +151,12 @@ def _item_modal(index, title, dataset_store, delays_data, tmin):
                 ),
                 dmc.Title("Delays", order=4, mt="md", mb="sm"),
                 html.Div(id={'type': 'tmin-warning-div', 'page': page}),
-                dmc.NumberInput(
+                with_help(dmc.NumberInput(
                     id={'type': 'tmin', 'page': page},
                     label='tmin (ns)', allowNegative=True, value=tmin, step=4,
-                    stepHoldDelay=500, stepHoldInterval=100, decimalScale=2, mb="sm",
-                ),
+                    stepHoldDelay=500, stepHoldInterval=100, decimalScale=2,
+                ), "tmin", page=page, size="input-xs"),
+                dmc.Space(h=10),
                 dag.AgGrid(
                     id={'type': 'delays-grid', 'page': page},
                     columnDefs=[
@@ -175,24 +167,7 @@ def _item_modal(index, title, dataset_store, delays_data, tmin):
                     className="ag-theme-alpine",
                     style={'height': '160px', 'width': '100%'},
                 ),
-                dmc.Accordion(
-                    children=[
-                        dmc.AccordionItem(
-                            value="parameters",
-                            children=[
-                                dmc.AccordionControl("Metadata"),
-                                dmc.AccordionPanel(
-                                    html.Div(
-                                        id={'type': "metadata-content", 'page': page},
-                                        children=metadata_children,
-                                        style={"maxHeight": "24vh", "overflow": "auto"},
-                                    )
-                                ),
-                            ],
-                        )
-                    ],
-                    mt="md",
-                ),
+                metadata_section(page),
             ], span=4),
             dmc.GridCol([
                 data_viewer_layout(page_id=page, masking_enabled=True, inital_figure=plot_upload(dataset_store)),
@@ -208,7 +183,7 @@ def _error_message(message):
     return [dict(
         title='Error', message=message,
         icon=DashIconify(icon="material-symbols:warning"),
-        color='red', duration=5000, position="top-center",
+        color='danger', duration=5000, position="top-center",
     )]
 
 
@@ -254,27 +229,13 @@ def handle_batch_upload(contents_list, filenames_list, cards, modals, next_index
 
 @callback(
     Output({'type': 'batch-modal', 'page': MATCH}, 'opened'),
+    Output({'type': 'batch-expand-btn', 'page': MATCH}, 'n_clicks'),
     Input({'type': 'batch-expand-btn', 'page': MATCH}, 'n_clicks'),
     prevent_initial_call=True,
 )
 def open_batch_item_modal(n_clicks):
-    return bool(n_clicks)
-
-
-@callback(
-    Output({'type': 'metadata-value-modal', 'page': MATCH}, 'opened', allow_duplicate=True),
-    Output({'type': 'metadata-value-modal-text', 'page': MATCH}, 'value', allow_duplicate=True),
-    Input({'type': 'metadata-show-btn', 'page': MATCH, 'key': ALL}, 'n_clicks'),
-    State({'type': 'metadata-modal-store', 'page': MATCH}, 'data'),
-    prevent_initial_call=True,
-)
-def open_batch_metadata_modal(n_clicks_list, store_data):
-    if not any(n_clicks_list or []):
-        return dash.no_update, dash.no_update
-    triggered_id = dash.callback_context.triggered[0]['prop_id'].split('.')[0]
-    key = json.loads(triggered_id)['key']
-    full_value = (store_data or {}).get(key, "Value not found.")
-    return True, full_value
+    # The clicks are reset, as this is called again whenever the items change
+    return (True, 0) if n_clicks else (dash.no_update, dash.no_update)
 
 
 @callback(
@@ -289,8 +250,8 @@ def update_card_style(dataset_store, exp_type):
     warning = df.check_tmin_warning(dataset_store, exp_type)
     if warning:
         style = {
-            'backgroundColor': 'var(--mantine-color-yellow-0)',
-            'borderColor': 'var(--mantine-color-yellow-6)',
+            'backgroundColor': 'var(--mantine-color-warning-light)',
+            'borderColor': 'var(--mantine-color-warning-6)',
         }
         return style, f"⚠ {warning}"
     return {}, None

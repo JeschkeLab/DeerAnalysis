@@ -7,8 +7,8 @@ import inspect
 import numpy as np
 import re
 
-from deeranalysis.utils.deerlab_normal import apply_model_overrides
-from deeranalysis.utils.deerlab_options import dataset_pathways, experiment_info, get_experiment_option, model_params_to_dict
+from deeranalysis.utils.deerlab_normal import apply_model_overrides, compactness_penalty
+from deeranalysis.utils.deerlab_options import add_linked_amplitudes, dataset_pathways, distance_axis, experiment_info, get_experiment_option, link_pathways, model_params_to_dict
 
 
 def _mod_depth_links(global_model):
@@ -25,10 +25,10 @@ def _mod_depth_links(global_model):
 
 def create_Vmodel(dataset,t,r,Pmodel=None,Bmodel=dl.bg_hom3d, pathways=[1]):
     experiment = experiment_info(get_experiment_option(dataset), dataset, dataset_pathways(dataset, pathways))
-    return dl.dipolarmodel(t, r, Pmodel, Bmodel=Bmodel, experiment=experiment)
+    return link_pathways(dl.dipolarmodel(t, r, Pmodel, Bmodel=Bmodel, experiment=experiment), dataset)
 
 def build_global_model_data(datasets,*, bgmodel,linked_params,pathways,existing_overrides=None):
-    r = np.linspace(1.5,6, 100)
+    r = distance_axis(1.5, 6)
     Nsignals = len(datasets)
     Vmodels = [None]*Nsignals
     
@@ -59,7 +59,7 @@ def build_global_model_data(datasets,*, bgmodel,linked_params,pathways,existing_
     }
 
 def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosity=0,
-                               r=None,pathways=None,model_overrides=None, **kwargs):
+                               r=None,pathways=None,model_overrides=None, compactness=False, **kwargs):
     
     """Parameters
     ----------
@@ -83,6 +83,9 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     pathways: list of ints or list of list of ints
         List specifying which pathways to include in the fit. Can be a list of integers (e.g. [1,2]) to include the same pathways for all datasets, or a list of lists (e.g. [[1,2],[1,3]]) to specify different pathways for each dataset. If None, all pathways will be included.
 
+    compactness: bool
+        Whether to apply a compactness penalty to the distance distribution, which has to be linked. Default is False.
+
     **kwargs:
         Additional keyword arguments to pass to the DeerLab fit function (e.g. regparam, fit_range, etc.).
         """
@@ -102,6 +105,9 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
         raise ValueError("Background model should be a string or a dl.Model object.")
     
 
+    if compactness and 'pr' not in linked_params:
+        raise ValueError("Compactness needs a distance distribution that is shared by all datasets. Link P(r) or turn compactness off.")
+
     if pathways is None:
         pathways = [1,2,3,4,5]
 
@@ -118,7 +124,7 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     Nsignals = len(Vs)
 
     if r is None:
-        r = np.linspace(1.5, 10, 100)
+        r = distance_axis(1.5, 10, step=0.05)
     
     Vmodels = [None]*len(datasets)
     
@@ -143,6 +149,11 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
         apply_model_overrides(global_model, model_overrides)
 
 
+    if compactness:
+        # DeerLab weights several datasets by their noise, so the penalty has to be scaled in the same way
+        scale = np.linalg.norm([1/dl.der_snr(V) for V in Vs]) if Nsignals > 1 else 1
+        kwargs['penalties'] = compactness_penalty(r, scale)
+
     fit = dl.fit(global_model, Vs,**kwargs)
 
     fit.Vmodel = global_model
@@ -151,6 +162,8 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     fit.Vexp = Vs
     fit.t = ts
     fit.pathways = [dataset_pathways(ds, pathways) for ds in datasets]
+    for i, p_ways in enumerate(fit.pathways):
+        add_linked_amplitudes(fit, p_ways, f'_{i+1}')
     fit.bg = background_func_global(ts,Vmodels,fit)
     fit.P, fit.PUncert = extract_global_P(fit)
 
@@ -158,7 +171,7 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     lam = []
     for i, p_ways in enumerate(fit.pathways):
         names = ['mod'] if len(p_ways) == 1 else [f'lam{p}' for p in p_ways]
-        lam.append(sum(getattr(fit, name if name in global_model.signature else f'{name}_{i+1}') for name in names))
+        lam.append(sum(getattr(fit, f'{name}_{i+1}' if hasattr(fit, f'{name}_{i+1}') else name) for name in names))
 
     for i in range(len(fit.stats)):
         fit.stats[i]['SNR'] = 1/fit.noiselvl[i]
@@ -238,10 +251,10 @@ def background_func_global(ts,Vmodels,fit):
                             prod *= Bmodel(t=t - reftime, **Bmodel_params)
                 else:
                     reftime = getattr(fit, f"reftime{p_id}{suffix}")
-                    if hasattr(fit, f"lam{p_id}"): # The modulation depth is globalised so it has no suffix
-                        lam = getattr(fit, f"lam{p_id}")
-                    else:
+                    if hasattr(fit, f"lam{p_id}{suffix}"):
                         lam = getattr(fit, f"lam{p_id}{suffix}")
+                    else: # The modulation depth is globalised so it has no suffix
+                        lam = getattr(fit, f"lam{p_id}")
                     if physical_model:
                         prod *= Bmodel(t=t - reftime, lam=lam, **Bmodel_params)
                     else:

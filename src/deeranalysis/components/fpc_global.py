@@ -13,6 +13,7 @@ from deeranalysis.components.warnings import number_of_warnings_card
 from dash import dcc, html, callback, Input, Output, State, MATCH
 import deerlab as dl
 import numpy as np
+from deeranalysis.components.dmc_theme import STYLES
 
 # --------------------------------------------------------------
 # Main figure pagation component for global fits
@@ -129,7 +130,7 @@ def goodness_of_fit_tab_pagination(page_id):
             style={'height': '100%'},
             config={'responsive': True},
         ),
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 @callback(
@@ -161,7 +162,7 @@ def dist_stats_tab_pagination(page_id):
             striped=True,
             highlightOnHover=True,
         )
-    ], style={'flex': '1', 'minHeight': 0, 'overflow': 'auto'})
+    ], style=STYLES["fill_scroll"])
     return tabstab, panel
 
 @callback(
@@ -202,7 +203,7 @@ def dipolar_spectrum_tab_pagination(page_id):
             style={'height': '100%'},
             config={'responsive': True},
         ),
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 @callback(
@@ -234,7 +235,7 @@ def l_curve_pagination(page_id):
             style={'height': '100%'},
             config={'responsive': True},
         ),
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 @callback(
@@ -437,7 +438,7 @@ def overview_tab_population(page_id):
             spacing="md",
             children=[],
         ),
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 def overview_tab_global(page_id):
@@ -452,7 +453,7 @@ def overview_tab_global(page_id):
         # Dummy store so the shared overview-card callback can find all its MATCH inputs
         dcc.Store(id={"type": "fit-results-store", "page": page_id}),
         *_overview_card_grids(page_id),
-    ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
+    ], style=STYLES["fill_column"])
     return tabstab, panel
 
 

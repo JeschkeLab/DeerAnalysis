@@ -11,7 +11,7 @@ dagcomponentfuncs.TagsCellRenderer = function (props) {
                 {
                     key: i,
                     style: {
-                        backgroundColor: "#e0e0e0",
+                        backgroundColor: "var(--mantine-color-default-border)",
                         borderRadius: "8px",
                         padding: "0px 3px",
                         fontSize: "inherit",
@@ -32,8 +32,8 @@ dagcomponentfuncs.WarningsCellRenderer = function (props) {
     const value = props.value;
     const unchecked = value === null || value === undefined;
     const levels = [
-        { key: "critical", icon: "mdi:alert-circle-outline", color: "red" },
-        { key: "moderate", icon: "mdi:alert-outline", color: "orange" },
+        { key: "critical", icon: "mdi:alert-circle-outline", color: "var(--mantine-color-danger-text)" },
+        { key: "moderate", icon: "mdi:alert-outline", color: "var(--mantine-color-warning-text)" },
     ];
     const children = [];
     levels.forEach(function (level) {

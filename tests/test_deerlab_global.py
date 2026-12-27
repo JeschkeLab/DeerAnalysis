@@ -50,7 +50,7 @@ def test_global_fitting_function(datasets, pathways, linked_params):
     result = deerlab_global_fitting(datasets=datasets, pathways=pathways, 
                                     linked_params=linked_params)
     assert isinstance(result, dl.FitResult)
-    assert hasattr(result, 'background')
+    assert isinstance(result.bg, list) and len(result.bg) == n_datasets
     assert hasattr(result, 'P')
     P = result.P
     assert isinstance(P, list) and len(P) == n_datasets
@@ -65,3 +65,8 @@ def test_global_fitting_export(datasets):
     assert isinstance(result, dl.FitResult)
     buf = io.BytesIO()
     dl.save(buf, result, format='hdf5')
+    loaded = dl.load(buf, format='hdf5')
+    for name in ('t', 'Vexp', 'model', 'bg'):
+        for a, b in zip(getattr(loaded, name), getattr(result, name), strict=True):
+            assert np.allclose(a, b)
+    assert loaded.stats[1]['chi2red'] == pytest.approx(result.stats[1]['chi2red'])

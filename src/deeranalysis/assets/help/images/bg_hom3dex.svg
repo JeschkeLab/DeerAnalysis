@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 190" width="300" height="190" role="img"><title>Spins distributed evenly outside of a sphere around the observed spin</title>
+<line x1="25" y1="170" x2="215" y2="170" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="25" y1="170" x2="25" y2="55" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="215" y1="170" x2="215" y2="55" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="25" y1="55" x2="215" y2="55" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="25" y1="55" x2="85" y2="15" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="215" y1="55" x2="275" y2="15" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="215" y1="170" x2="275" y2="130" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="85" y1="15" x2="275" y2="15" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="275" y1="130" x2="275" y2="15" stroke="#8A8A8A" stroke-width="1"/>
+<line x1="25" y1="170" x2="85" y2="130" stroke="#8A8A8A" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="85" y1="130" x2="275" y2="130" stroke="#8A8A8A" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="85" y1="130" x2="85" y2="15" stroke="#8A8A8A" stroke-width="1" stroke-dasharray="3 3"/>
+<g transform="translate(246 127) rotate(0) scale(0.73)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(246 92) rotate(0) scale(0.77)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(227 57) rotate(180) scale(0.77)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(210 38) rotate(180) scale(0.77)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(112 36) rotate(180) scale(0.80)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(101 55) rotate(180) scale(0.81)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(111 139) rotate(180) scale(0.82)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(223 86) rotate(0) scale(0.83)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(81 94) rotate(0) scale(0.88)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(65 127) rotate(180) scale(0.88)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(211 121) rotate(0) scale(0.92)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(70 72) rotate(0) scale(0.94)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(47 141) rotate(0) scale(0.95)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(55 104) rotate(180) scale(0.95)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(199 63) rotate(0) scale(0.97)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<g transform="translate(81 145) rotate(0) scale(0.98)" fill="#A787D6" stroke="#A787D6"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+<circle cx="150.0" cy="92.5" r="44" fill="#DB7C17" fill-opacity="0.12" stroke="#DB7C17" stroke-dasharray="4 3"/>
+<line x1="157.0" y1="92.5" x2="188.0" y2="92.5" stroke="#DB7C17" stroke-width="1.5"/><path d="M187.0 89.0L194.0 92.5L187.0 96.0Z" fill="#DB7C17"/>
+<text x="163.0" y="86.5" font-family="serif" font-style="italic" font-size="14" fill="#DB7C17">R<tspan font-size="9" dy="3">ex</tspan></text>
+<g transform="translate(150 92) rotate(0) scale(1.10)" fill="#DB7C17" stroke="#DB7C17"><line y1="11" y2="-9" stroke-width="2.4"/><path d="M-4 -8L0 -15L4 -8Z" stroke="none"/><circle r="5" stroke="none"/></g>
+</svg>
