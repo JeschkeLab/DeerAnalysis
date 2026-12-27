@@ -182,7 +182,8 @@ uv run pytest
 - PyInstaller specs are in `packaging/pyinstaller/` (`DeerAnalysis_MacOS.spec`, `_Win.spec`,
   `_Linux.spec`, `_1dir.spec`). PyInstaller is in the `build` dependency group, e.g.
   `uv run --group build pyinstaller --noconfirm packaging/pyinstaller/DeerAnalysis_MacOS.spec`.
-- The Linux and 1dir specs do not work at the moment (wrong relative paths); Linux is built as a Flatpak.
+- Linux is released as a Flatpak; `_Linux.spec` is an alternative. `_1dir.spec` does not work at the moment (wrong
+  relative paths).
 - Per-OS build steps, DMG creation, and Flatpak packaging are documented in
   [docsrc/dev/build.md](docsrc/dev/build.md) and `docsrc/dev/flatpak_package.md`.
 

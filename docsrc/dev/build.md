@@ -29,8 +29,21 @@ hdiutil create -volname "DeerAnalysis" -srcfolder dist/DeerAnalysis.app -ov -for
 The Flatpak build does not use uv or PyInstaller. It needs `flatpak`, `flatpak-builder` and the GNOME runtime, see
 [flatpak_package.md](flatpak_package.md).
 
-`DeerAnalysis_Linux.spec` and `DeerAnalysis_1dir.spec` currently do not work: their paths are relative to the root of the
-repository, but PyInstaller looks for them relative to the spec file.
+Releases use the Flatpak. A single executable can be built with PyInstaller instead, which needs the GTK and WebKitGTK
+system packages. On Ubuntu:
+
+```bash
+sudo apt install python3-dev gcc pkg-config libcairo2-dev libgirepository-2.0-dev gir1.2-gtk-4.0 \
+    libwebkit2gtk-4.1-dev gir1.2-webkit2-4.1
+uv sync --group build
+uv pip install "pywebview[gtk]"
+uv run --no-sync pyinstaller --noconfirm packaging/pyinstaller/DeerAnalysis_Linux.spec
+```
+
+The result is `dist/DeerAnalysis 2026`.
+
+`DeerAnalysis_1dir.spec` currently does not work: its paths are relative to the root of the repository, but PyInstaller
+looks for them relative to the spec file.
 
 ## Build with a local version of DeerLab or PyEPR
 
