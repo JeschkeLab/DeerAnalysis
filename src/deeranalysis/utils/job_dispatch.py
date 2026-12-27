@@ -10,13 +10,13 @@ import os
 import numpy as np
 import deerlab as dl
 
-from deeranalysis.utils.database import get_job_settings, get_session, Dataset, Fit, fit_global_datasets, fit_siblings
+from deeranalysis.utils.database import get_distance_axes, get_job_settings, get_session, Dataset, Fit, fit_global_datasets, fit_siblings
 from deeranalysis.utils import dataarray_from_database_entry
 from deeranalysis.utils.deerlab_normal import deerlab_fitting, deerlab_background_only, fit_summary
 from deeranalysis.utils.autofit import autofit
 from deeranalysis.utils.deerlab_global import deerlab_global_fitting
 from deeranalysis.utils.deerlab_population import deerlab_population_fitting, determine_pop_P
-from deeranalysis.utils.deerlab_options import fit_to_dict, dists_stats_to_list, name_dataset_from_dict
+from deeranalysis.utils.deerlab_options import distance_axis, fit_to_dict, dists_stats_to_list, name_dataset_from_dict
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 from deeranalysis.utils.deernet import deernet2
 from deeranalysis.components.fit_page_components import validate_fit_name
@@ -57,8 +57,7 @@ def _bootstrap_kwargs(params):
 
 def run_nonparametric_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
-    distance_axis = params["distance_axis"]
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
+    r = distance_axis(*params["distance_axis"], **get_distance_axes()["single"])
     bg_model_option = params.get("bg_model_option")
     bg_model = getattr(dl, bg_model_option, dl.bg_hom3d) if bg_model_option != "none" else None
     pathways = [int(p) for p in (params.get("pathways_options") or [])]
@@ -80,8 +79,7 @@ def run_nonparametric_fit_job(params):
 def run_parametric_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
     fit_options = params.get("fit_options") or {}
-    distance_axis = fit_options.get("distance_axis", [2, 6])
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
+    r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["single"])
     Bmodel = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
     Pmodel = getattr(dl, fit_options.get("dist_model", "dd_gauss"), dl.dd_gauss)
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
@@ -161,12 +159,11 @@ def _population_fit_to_dict(fit, n_datasets):
 def run_population_fit_job(params):
     datasets = _load_datasets(params["dataset_ids"])
     fit_options = params.get("fit_options") or {}
-    distance_axis = fit_options.get("distance_axis", [0, 5])
     bg_model = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
     dd_model = getattr(dl, fit_options.get("dd_model", "dd_gauss"), dl.dd_gauss)
     n_pops = fit_options.get("n_pops", 2)
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
+    r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["global"])
     model_params = params.get("model_params")
 
     n_datasets = len(datasets)
@@ -203,10 +200,9 @@ def _global_fit_to_dict(fit, n_datasets):
 def run_global_fit_job(params):
     datasets = _load_datasets(params["dataset_ids"])
     fit_options = params.get("fit_options") or {}
-    distance_axis = fit_options.get("distance_axis", [0, 5])
     bg_model = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
-    r = np.linspace(distance_axis[0], distance_axis[1], 100)
+    r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["global"])
     linked_params = fit_options.get("linked_params", ["pr"])
     model_overrides = params.get("model_overrides")
 
@@ -234,6 +230,7 @@ def run_deernet_fit_job(params):
 def run_autofit_job(params):
     *_, workers = get_job_settings()
     return autofit(*_load_dataset(params["dataset_id"]), workers=workers, deernet_dir=_deernet_dir(),
+                   axis=get_distance_axes()["single"],
                    progress=lambda counts: update_job(params.get("job_id"), progress=counts))
 
 

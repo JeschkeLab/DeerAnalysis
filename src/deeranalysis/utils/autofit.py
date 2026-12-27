@@ -10,7 +10,7 @@ from threadpoolctl import threadpool_limits
 from deeranalysis.utils.database import DEFAULT_MAX_WORKERS
 from deeranalysis.utils.deerlab_fitwarnings import CRITICAL, check_fit_results
 from deeranalysis.utils.deerlab_normal import deerlab_fitting, fit_summary
-from deeranalysis.utils.deerlab_options import get_experiment_option
+from deeranalysis.utils.deerlab_options import distance_axis, get_experiment_option
 from deeranalysis.utils.deernet import deernet2
 
 AUTOFIT_MODELS = {
@@ -23,8 +23,8 @@ AUTOFIT_MODELS = {
 #: Groups of models whose progress is counted together. Each is part of the names of its models.
 FIT_TYPES = ("Non-parametric", "Gaussian", "DeerNet")
 
-#: Absolute limits and step of the distance axis in nm. With coarser steps, narrow distributions can't be fitted well.
-R_MIN, R_MAX, R_STEP = 1.25, 12, 0.025
+#: Absolute limits of the distance axis in nm
+R_MIN, R_MAX = 1.25, 12
 
 #: Parameters which can be poorly determined without affecting the distance distribution
 NUISANCE_PARAMETERS = ("conc", "reftime")
@@ -49,9 +49,9 @@ def autofit_candidates(dataset, deernet=False):
     return candidates + [("deernet", [1])] * (deernet and "deernet" in option)
 
 
-def distance_axis(t):
+def distance_limits(t):
     """
-    Distances in nm that a trace with the time axis `t` (in µs) can resolve.
+    Shortest and longest distance in nm that a trace with the time axis `t` (in µs) can resolve.
 
     The shortest is the one whose highest dipolar frequency (twice 52.04 MHz/r³) is still sampled at the shortest time
     step, rounded to the nearest 0.25 nm. The longest is the longest mean distance the trace length can
@@ -59,7 +59,7 @@ def distance_axis(t):
     """
     r_min = max(np.round(4 * np.cbrt(4 * 52.04 * np.diff(t).min())) / 4, R_MIN)
     r_max = min(np.ceil(10 * np.cbrt(t.max() / 2)) / 2, R_MAX)
-    return np.arange(r_min, r_max + R_STEP / 2, R_STEP)
+    return r_min, r_max
 
 
 def deernet_fitting(dataset, mask, model_dir):
@@ -76,15 +76,15 @@ def run_candidate(args):
 
     Parameters
     ----------
-    args : (xr.DataArray, np.ndarray or None, str or None, str or None, list of int)
-        The dataset, its mask, the folder of the DeerNet models, and a candidate from `autofit_candidates`.
+    args : (xr.DataArray, np.ndarray or None, str or None, dict, str or None, list of int)
+        The dataset, its mask, the folder of the DeerNet models, the options of `distance_axis`, and a candidate from `autofit_candidates`.
 
     Returns
     -------
     dict
         The name of the fit, with either its results or the `reason` it was excluded.
     """
-    dataset, mask, deernet_dir, model, pathways = args
+    dataset, mask, deernet_dir, axis, model, pathways = args
     name = f"{AUTOFIT_MODELS[model]} [{','.join(map(str, pathways))}]"
     dataset = dataset.copy(deep=True)
     try:
@@ -92,7 +92,7 @@ def run_candidate(args):
             fit = deernet_fitting(dataset, mask, deernet_dir)
         else:
             fit = deerlab_fitting(dataset, compactness=False, model=model and getattr(dl, model), pathways=pathways,
-                                  mask=mask, r=distance_axis(dataset.t.values))
+                                  mask=mask, r=distance_axis(*distance_limits(dataset.t.values), **axis))
     except Exception as error:
         return {"name": name, "reason": f"The fit failed: {error}"}
 
@@ -160,7 +160,7 @@ def count_fits(results, candidates):
     return [c for c in counts if c["total"]]
 
 
-def autofit(dataset, mask=None, workers=None, progress=None, deernet_dir=None):
+def autofit(dataset, mask=None, workers=None, progress=None, deernet_dir=None, axis=None):
     """
     Fit a dataset with every candidate in parallel, and select the acceptable fits.
 
@@ -174,6 +174,8 @@ def autofit(dataset, mask=None, workers=None, progress=None, deernet_dir=None):
         Called with the counts from `count_fits` at the start and after each fit.
     deernet_dir : str, optional
         Folder with the DeerNet models. If it does not exist, DeerNet is not tried.
+    axis : dict, optional
+        Options of `distance_axis`.
 
     Returns
     -------
@@ -181,7 +183,7 @@ def autofit(dataset, mask=None, workers=None, progress=None, deernet_dir=None):
         See `select_fits`.
     """
     candidates = autofit_candidates(dataset, deernet=os.path.isdir(deernet_dir or ""))
-    jobs = [(dataset, mask, deernet_dir, *candidate) for candidate in candidates]
+    jobs = [(dataset, mask, deernet_dir, axis or {}, *candidate) for candidate in candidates]
     workers = min(workers or DEFAULT_MAX_WORKERS, len(jobs))
     results = []
 

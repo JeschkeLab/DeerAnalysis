@@ -2,7 +2,7 @@ import numpy as np
 from scipy.optimize import curve_fit
 import deerlab as dl
 import matplotlib.pyplot as plt
-from deeranalysis.utils.deerlab_options import background_only_model, dists_stats_to_list, experiment_info, fit_to_dict, get_experiment_option
+from deeranalysis.utils.deerlab_options import background_only_model, distance_axis, dists_stats_to_list, experiment_info, fit_to_dict, get_experiment_option
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 from scipy.integrate import cumulative_trapezoid
 import logging
@@ -227,16 +227,10 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
         
     experimentInfo = experiment_info(exp_opt, dataset, pathways, pulselength=pulselength)
 
-    if 'r' in kwargs:
-        r = kwargs.pop('r')
-        r_max = r.max()
-    else:
+    r = kwargs.pop('r', None)
+    if r is None:
         r_max = np.ceil(np.cbrt(t.max()*6**3/2))
-        if r_max > 11.5:
-            nPoints = 300
-        else:
-            nPoints = 150
-        r = np.linspace(1.5,r_max,nPoints)
+        r = distance_axis(1.5, r_max)
 
     # Default fit parameters
     defualt_fit_params = {'regparam':'bic','nnlsSolver':'qp'}

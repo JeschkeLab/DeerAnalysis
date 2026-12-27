@@ -63,7 +63,8 @@ def test_run_nonparametric_fit_job(dataset_id):
     assert isinstance(result["t"], list)
     assert isinstance(result["model"], list)
     assert isinstance(result["P_model"], list)
-    assert isinstance(result["r"], list)
+    assert result["r"][0] == 1.5 and result["r"][-1] == pytest.approx(8)
+    assert np.allclose(np.diff(result["r"]), 0.025)
     assert "data" in result and isinstance(result["data"], str)
     assert "dist_stats" in result
     assert "gof" in result
@@ -104,3 +105,14 @@ def test_save_fit_from_job_creates_fit_row(dataset_id):
     assert fits[0].engine == "DeerLab"
     assert fits[0].fit_type == "Non-Parametric"
     session.close()
+
+
+def test_distance_axis_setting(dataset_id):
+    """The setting for single-dataset fits is used, without changing that for global fits."""
+    axes = {**db.DEFAULT_DISTANCE_AXES, "single": {"mode": "points", "step": 0.025, "points": 60}}
+    assert db.get_distance_axes() == db.DEFAULT_DISTANCE_AXES
+    db.save_distance_axes(axes)
+    assert db.get_distance_axes() == axes
+    result = run_nonparametric_fit_job({"dataset_id": dataset_id, "bg_model_option": "bg_hom3d",
+                                        "distance_axis": [1.5, 8.0], "pathways_options": ["1"]})
+    assert len(result["r"]) == 60 and result["r"][-1] == 8

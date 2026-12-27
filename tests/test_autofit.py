@@ -11,7 +11,7 @@ from deeranalysis.components.autofit_results import excluded_table, results_rows
 from deeranalysis.components.fit_page_components import fit_tab_contents
 from deeranalysis.utils import database as db
 from deeranalysis.utils.autofit import (
-    AUTOFIT_MODELS, autofit, autofit_candidates, count_fits, deernet_fitting, distance_axis, select_fits)
+    AUTOFIT_MODELS, autofit, autofit_candidates, count_fits, deernet_fitting, distance_limits, select_fits)
 from deeranalysis.utils.deerlab_normal import deerlab_background_only, deerlab_fitting
 from deeranalysis.utils.job_dispatch import run_autofit_job, save_fit_from_job
 from deeranalysis.utils.job_tracking import to_jsonable
@@ -167,8 +167,6 @@ def test_chi2_without_mask(fit):
     (0.016, 5, 1.5, 7),
     (0.032, 3, 2, 6),
 ])
-def test_distance_axis(dt, t_max, r_min, r_max):
-    """The distance axis follows from the shortest time step and the length of the trace."""
-    r = distance_axis(np.r_[0, dt, np.linspace(3 * dt, t_max, 50)])
-    assert r[0] == r_min
-    assert r[-1] == pytest.approx(r_max)
+def test_distance_limits(dt, t_max, r_min, r_max):
+    """The limits of the distance axis follow from the shortest time step and the length of the trace."""
+    assert distance_limits(np.r_[0, dt, np.linspace(3 * dt, t_max, 50)]) == (r_min, r_max)

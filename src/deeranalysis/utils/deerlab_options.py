@@ -5,6 +5,14 @@ from plotly.subplots import make_subplots
 import numpy as np
 import xarray as xr
 
+
+def distance_axis(r_min, r_max, mode="step", step=0.025, points=100):
+    """Distances from `r_min` to `r_max` in nm, with a fixed `step` or number of `points` depending on the `mode`."""
+    if mode == "points":
+        return np.linspace(r_min, r_max, points)
+    return np.arange(r_min, r_max + step / 2, step)
+
+
 regparam_options = [
     {"label": "Akaike information criterion (AIC)", "value": "aic"},
     {"label": "Bayesian information criterion (BIC)", "value": "bic"},
@@ -699,7 +707,7 @@ def build_model_data(dataset, bg_model_name, pathways, r_range,
         t = t / 1e3  # ns → µs
 
     if r_range is not None:
-        r = np.linspace(r_range[0], r_range[1], 100)
+        r = distance_axis(*r_range)
 
     if r_range is None: # background only
         if bg_model_name is None or bg_model_name == 'none':

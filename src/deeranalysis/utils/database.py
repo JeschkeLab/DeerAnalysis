@@ -11,6 +11,12 @@ Base = declarative_base()
 DEFAULT_MAX_CACHED_JOBS = 20
 CPU_CORES = os.cpu_count() or 1
 DEFAULT_MAX_WORKERS = max(1, CPU_CORES // 2)
+#: Arguments of `distance_axis` for fits of single and of several datasets. Finer steps fit narrow distributions better,
+#: but are much slower for global fits.
+DEFAULT_DISTANCE_AXES = {
+    "single": {"mode": "step", "step": 0.025, "points": 100},
+    "global": {"mode": "step", "step": 0.05, "points": 100},
+}
 
 fit_global_datasets = Table('fit_global_datasets', Base.metadata,
     Column('fit_id', Integer, ForeignKey('fits.id', ondelete='CASCADE'), primary_key=True),
@@ -124,6 +130,7 @@ class Settings(Base):
     auto_save_fits = Column(Boolean, nullable=True, default=False)
     max_cached_jobs = Column(Integer, nullable=True, default=DEFAULT_MAX_CACHED_JOBS)
     max_workers = Column(Integer, nullable=True)  # None: DEFAULT_MAX_WORKERS
+    distance_axes = Column(JSON, nullable=True)   # None: DEFAULT_DISTANCE_AXES
     
 # Database setup
 # db_path = 'sqlite:///deeranalysis.db'
@@ -237,6 +244,25 @@ def save_job_settings(auto_save_fits, max_cached_jobs, max_workers=None):
     settings.auto_save_fits = bool(auto_save_fits)
     settings.max_cached_jobs = int(max_cached_jobs)
     settings.max_workers = max_workers
+    session.add(settings)
+    session.commit()
+    session.close()
+
+def get_distance_axes():
+    """Returns the settings of the distance axes, in the form of DEFAULT_DISTANCE_AXES."""
+    session = get_session()
+    if session is None:
+        return DEFAULT_DISTANCE_AXES
+    settings = session.query(Settings).first()
+    session.close()
+    return (settings and settings.distance_axes) or DEFAULT_DISTANCE_AXES
+
+def save_distance_axes(distance_axes):
+    session = get_session()
+    if session is None:
+        return
+    settings = session.query(Settings).first() or Settings()
+    settings.distance_axes = distance_axes
     session.add(settings)
     session.commit()
     session.close()

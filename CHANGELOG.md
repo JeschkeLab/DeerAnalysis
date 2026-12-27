@@ -12,6 +12,8 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
   with DeerNet, and compares the fits that describe the data well. Each of them can be expanded to show all its results.
 - Setting for the number of CPU cores used by AutoFit and bootstrapping, on the configuration page. The default is half
   of the cores.
+- Settings for the distance axis of single-dataset and of global fits, on the configuration page. Each can have a fixed
+  step or a fixed number of points.
 - The pathways offered on the fitting pages now depend on the experiment type of the selected datasets.
 - Pathway 5 is selected automatically for 5-pulse DEER, with a warning if it is deselected.
 - Pathway selection for background-only fits.
@@ -20,6 +22,8 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 
 - Background-only fits now use the pathways and refocusing times of the experiment. Previously, they always used a
   single pathway refocusing at time zero ([#44]).
+- DeerLab fits now use distance steps of 0.025 nm, and 0.05 nm for global and population fits. Previously, the distance
+  range was usually divided into 100 points.
 - DeerLab 1.2 or later is now required.
 
 ### Fixed

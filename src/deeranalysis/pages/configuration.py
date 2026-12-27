@@ -1,5 +1,5 @@
 import dash
-from dash import html, dcc, callback, Input, Output, State, clientside_callback
+from dash import html, dcc, callback, Input, Output, State, MATCH, clientside_callback
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
 from dash_iconify import DashIconify
@@ -8,7 +8,8 @@ import sys
 from deeranalysis.utils.logs_plugin import get_logs_api_db, set_logs_api_key
 from deeranalysis.utils.database import (
     get_appearance_settings, save_appearance_settings, get_job_settings, save_job_settings,
-    CPU_CORES, DEFAULT_MAX_WORKERS, DEFAULT_MAX_CACHED_JOBS,
+    get_distance_axes, save_distance_axes,
+    CPU_CORES, DEFAULT_DISTANCE_AXES, DEFAULT_MAX_WORKERS, DEFAULT_MAX_CACHED_JOBS,
 )
 from deeranalysis.utils.job_tracking import prune_unsaved_jobs
 from deerlab import show_config
@@ -33,13 +34,37 @@ except Exception:
 
 
 
+def distance_axis_id(fit, field):
+    return {"type": "config-distance-axis", "fit": fit, "field": field}
+
+
+DISTANCE_AXIS_IDS = [distance_axis_id(fit, field) for fit, axis in DEFAULT_DISTANCE_AXES.items() for field in axis]
+
+
+def distance_axis_input(fit, label, description):
+    """Choice between a fixed step and a fixed number of points for the distance axis of a kind of fit."""
+    default = DEFAULT_DISTANCE_AXES[fit]
+    return dmc.Stack([
+        dmc.Text(label, size="sm", fw=500),
+        dmc.Text(description, size="xs", c="dimmed"),
+        dmc.Group([
+            dmc.SegmentedControl(id=distance_axis_id(fit, "mode"), value=default["mode"], size="sm", data=[
+                {"value": "step", "label": "Fixed step"}, {"value": "points", "label": "Fixed number of points"}]),
+            dmc.NumberInput(id=distance_axis_id(fit, "step"), value=default["step"], min=0.01, max=0.5, step=0.005,
+                            decimalScale=3, suffix=" nm", clampBehavior="strict", w=140),
+            dmc.NumberInput(id=distance_axis_id(fit, "points"), value=default["points"], min=20, max=1000, step=10,
+                            allowDecimal=False, suffix=" points", w=140),
+        ], mt="xs"),
+    ], gap=0, mb="sm")
+
+
 layout = dmc.Container([
     dmc.Title("Configuration", order=1, mb="md"),
     dmc.Divider(mb="lg"),
     
     dmc.Accordion(
         multiple=True,
-        value=["about","general","jobs"],
+        value=["about","general","jobs","distance-axis"],
         children=[
             # About / Version
             dmc.AccordionItem(
@@ -274,6 +299,21 @@ layout = dmc.Container([
             #     ]
             # ),
             
+            dmc.AccordionItem(
+                value="distance-axis",
+                children=[
+                    dmc.AccordionControl("Distance Axis", icon=DashIconify(icon="mdi:chart-bell-curve", width=20)),
+                    dmc.AccordionPanel([
+                        distance_axis_input("single", "Single-dataset fits",
+                                            "For AutoFit, non-parametric and parametric fits. Smaller steps fit narrow "
+                                            "distributions better."),
+                        distance_axis_input("global", "Global and population fits",
+                                            "Many points can make global fits very slow, especially for wide distance "
+                                            "ranges."),
+                    ]),
+                ],
+            ),
+
             # DeerNet Settings
             dmc.AccordionItem(
                 value="deernet",
@@ -446,10 +486,11 @@ clientside_callback(
     State("config-auto-save-fits", "checked"),
     State("config-max-cached-jobs", "value"),
     State("config-max-workers", "value"),
+    *[State(i, "value") for i in DISTANCE_AXIS_IDS],
     prevent_initial_call=True
 )
 def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs_api_key,
-                       auto_save_fits, max_cached_jobs, max_workers):
+                       auto_save_fits, max_cached_jobs, max_workers, *distance_axes):
     if n_clicks:
         try:
             if logs_url and logs_api_key:
@@ -460,6 +501,10 @@ def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs
             save_appearance_settings(color_scheme, scale, theme)
             max_cached = int(max_cached_jobs) if max_cached_jobs else DEFAULT_MAX_CACHED_JOBS
             save_job_settings(bool(auto_save_fits), max_cached, max_workers)
+            axes = {fit: dict(axis) for fit, axis in DEFAULT_DISTANCE_AXES.items()}
+            for i, value in zip(DISTANCE_AXIS_IDS, distance_axes):
+                axes[i["fit"]][i["field"]] = value or axes[i["fit"]][i["field"]]
+            save_distance_axes(axes)
             prune_unsaved_jobs(max_cached)
             return "show", "Success", "Configuration saved successfully", "green", color_scheme, scale, theme
         except Exception as e:
@@ -486,6 +531,24 @@ def load_appearance_on_page_load(_):
 )
 def load_job_settings_on_page_load(_):
     return get_job_settings()
+
+
+@callback(
+    *[Output(i, "value") for i in DISTANCE_AXIS_IDS],
+    Input("config-save-btn", "id"),
+)
+def load_distance_axes_on_page_load(_):
+    axes = get_distance_axes()
+    return [axes[i["fit"]][i["field"]] for i in DISTANCE_AXIS_IDS]
+
+
+@callback(
+    Output(distance_axis_id(MATCH, "step"), "style"),
+    Output(distance_axis_id(MATCH, "points"), "style"),
+    Input(distance_axis_id(MATCH, "mode"), "value"),
+)
+def show_distance_axis_value(mode):
+    return [{} if mode == field else {"display": "none"} for field in ("step", "points")]
 
 
 @callback(

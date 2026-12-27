@@ -8,7 +8,7 @@ import numpy as np
 import re
 
 from deeranalysis.utils.deerlab_normal import apply_model_overrides
-from deeranalysis.utils.deerlab_options import dataset_pathways, experiment_info, get_experiment_option, model_params_to_dict
+from deeranalysis.utils.deerlab_options import dataset_pathways, distance_axis, experiment_info, get_experiment_option, model_params_to_dict
 
 
 def _mod_depth_links(global_model):
@@ -28,7 +28,7 @@ def create_Vmodel(dataset,t,r,Pmodel=None,Bmodel=dl.bg_hom3d, pathways=[1]):
     return dl.dipolarmodel(t, r, Pmodel, Bmodel=Bmodel, experiment=experiment)
 
 def build_global_model_data(datasets,*, bgmodel,linked_params,pathways,existing_overrides=None):
-    r = np.linspace(1.5,6, 100)
+    r = distance_axis(1.5, 6)
     Nsignals = len(datasets)
     Vmodels = [None]*Nsignals
     
@@ -118,7 +118,7 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     Nsignals = len(Vs)
 
     if r is None:
-        r = np.linspace(1.5, 10, 100)
+        r = distance_axis(1.5, 10, step=0.05)
     
     Vmodels = [None]*len(datasets)
     
