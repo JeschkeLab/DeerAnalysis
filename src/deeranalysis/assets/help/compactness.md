@@ -1,8 +1,12 @@
 # Compactness
 
+![Distance distributions of a short trace, fitted with and without compactness](/assets/help/images/compactness.svg)
+
 Compactness is an additional criterion for fits without a distance model. It favours distance distributions that are concentrated around their mean, and suppresses signal far away from it.
 
 It is mainly useful because the background and long distances both appear as a slow decay, so the data alone often can't separate them. Without compactness, part of the background can be fitted as distances, usually as a rise in $P(r)$ at the end of the distance axis. This also makes the modulation depth too large.
+
+The image shows this for simulated data with a spin concentration of 50 μM. Both fits describe the data equally well, but without compactness the fitted concentration is 0 μM, and with compactness 49 μM.
 
 ## How it works
 

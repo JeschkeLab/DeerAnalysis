@@ -1,5 +1,7 @@
 # Dipolar pathways
 
+![A 4-pulse DEER signal with one and with four pathways](/assets/help/images/pw_signal.svg)
+
 A pulsed dipolar experiment does not measure a single dipolar signal. Pulses never excite the spins perfectly, so several combinations of flipped and unflipped spins contribute to the echo. Each combination is a **dipolar pathway**, with two properties:
 
 - **Refocusing time** $t_{\mathrm{ref},k}$: the time at which the dipolar evolution of the pathway is refocused, so that its signal has a maximum. It is set by the delays of the pulse sequence.
@@ -12,6 +14,9 @@ $$V(t) = V_0\left(\Lambda_0 + \sum_k \lambda_k \int K(\delta_k(t-t_{\mathrm{ref}
 Here $\Lambda_0$ is the unmodulated part of the signal, $K$ is the dipolar kernel, and the harmonic $\delta_k$ is 1 except where noted below.
 
 ## Pathways of each experiment
+
+![Pulse sequence of 4-pulse DEER, and the signal of each of its pathways](/assets/help/images/pw_4pdeer.svg)
+![Pulse sequence of 5-pulse DEER, and the signal of each of its pathways](/assets/help/images/pw_5pdeer.svg)
 
 The pathways that can be selected depend on the experiment type of the dataset. The refocusing times are calculated from its delays:
 
@@ -27,13 +32,17 @@ The pathways that can be selected depend on the experiment type of the dataset. 
 
 \* These pathways have a harmonic of $\delta_k = 1/2$.
 
+The images show the pulse sequences of 4-pulse and 5-pulse DEER, with the pump pulses in orange, and the signal of each pathway below. The amplitudes of the weaker pathways are exaggerated.
+
 5-pulse DEER is the forward version of the experiment. The fit can move each refocusing time slightly around its calculated value, to allow for the length of the pulses.
 
 ## Choosing the pathways
 
+![Fits of 5-pulse DEER data with and without pathway 5, and their residuals](/assets/help/images/pw_missing.svg)
+
 1. **Always include pathway 1.** This is the main signal, and is often enough for 4-pulse DEER.
 2. **For 5-pulse DEER, also include pathway 5.** It is selected automatically, as it is rarely negligible.
-3. **Add other pathways if the data needs them.** Look for features that a fit with fewer pathways can't describe, such as a rise at the start or end of the trace, or structured residuals near one of the refocusing times.
+3. **Add other pathways if the data needs them.** Look for features that a fit with fewer pathways can't describe, such as a rise at the start or end of the trace, or structured residuals near one of the refocusing times. In the image, the fit without pathway 5 misses the second maximum.
 4. **Check that they are worth it.** An additional pathway should clearly improve the fit, and its amplitude should be larger than its uncertainty.
 
 The AutoFit page does this comparison automatically.

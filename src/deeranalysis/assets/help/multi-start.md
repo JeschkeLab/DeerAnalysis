@@ -4,8 +4,12 @@ In parametric fitting it is easy for a fit to get stuck in a local minimum, espe
 
 ## How it works
 
+![Misfit against the value of a parameter, with five starts that end in different minima](/assets/help/images/multi_start.svg)
+
 - **1 start (default):** the fit begins from the start values in the "Edit Dipolar Model" window.
 - **More than 1 start:** the start values are spread evenly between the lower and upper bound of each parameter. All parameters move together: the first start has low values for every parameter, and the last has high values. Your own start values are then only used for parameters without finite bounds.
+
+In the image, the filled circles are the starts and the open circles are where they end. Only some of them find the best fit.
 
 The start values are not random, so repeating a fit with the same settings gives the same result.
 
