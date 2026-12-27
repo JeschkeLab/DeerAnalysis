@@ -14,7 +14,7 @@ datas += copy_metadata('deerlab')
 
 
 # Collect all submodules from deeranalysis package
-hiddenimports = ['dash_iconify', 'deerlab','pyepr-esr', 'dash_ag_grid']
+hiddenimports = ['dash_iconify', 'deerlab', 'pyepr', 'dash_ag_grid']
 hiddenimports += collect_submodules('deeranalysis')
 hiddenimports += collect_submodules('deerlab')  # Properly collect all deerlab submodules
 
