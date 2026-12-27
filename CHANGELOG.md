@@ -45,6 +45,7 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
   parameter, and fits from versions without fit warnings.
 - Automatic fit names not updating on the background page.
 - The compactness switch having no effect on global fits.
+- Global fits ignoring a fixed regularisation parameter.
 - The "Reset to Defaults" button on the configuration page doing nothing.
 - Missing χ² values and χ² warnings for DeerNet fits.
 - DeerNet fits ignoring the mask of a dataset.

@@ -11,7 +11,7 @@ import deerlab as dl
 from deeranalysis.utils import database as db
 from deeranalysis.utils.database import Dataset, Fit
 from deeranalysis.utils.deerlab_options import parametric_models
-from deeranalysis.utils.job_dispatch import run_nonparametric_fit_job, run_parametric_fit_job, save_fit_from_job
+from deeranalysis.utils.job_dispatch import run_global_fit_job, run_nonparametric_fit_job, run_parametric_fit_job, save_fit_from_job
 from deeranalysis.utils.job_tracking import create_job, get_job
 
 
@@ -129,3 +129,9 @@ def test_parametric_job_uses_selected_models(dataset_id):
         "bg_model": "none", "dist_model": "dd_wormgauss", "distance_axis": [1.5, 8.0]}})
     fit = dl.json_loads(fit["data"])
     assert hasattr(fit, "persistence") and not hasattr(fit, "conc")
+
+
+def test_global_job_uses_fixed_regparam(dataset_id):
+    fit_options = {"distance_axis": [2, 6], "regparam_method": "bic", "regparam": 5}
+    result = run_global_fit_job({"dataset_ids": [dataset_id, dataset_id], "fit_options": fit_options})
+    assert dl.json_loads(result["data"]).regparam == 5
