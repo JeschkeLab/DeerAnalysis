@@ -143,6 +143,7 @@ html[data-mantine-color-scheme="dark"] .ag-theme-alpine {
 /* Images are to the right of the text of their section */
 .help-markdown img {
     float: right;
+    clear: right;
     max-width: 40%;
     margin-left: 24px;
 }

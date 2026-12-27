@@ -18,6 +18,8 @@ It is best to start with a non-parametric fit, or AutoFit, and to choose a model
 
 ## Gaussians
 
+![Two Gaussian peaks and their sum](/assets/help/images/dd_gauss.svg)
+
 A sum of one to three Gaussian peaks:
 
 $$P(r) = \sum_i a_i\,\frac{1}{\sigma_i\sqrt{2\pi}}\exp\left(-\frac{(r-r_i)^2}{2\sigma_i^2}\right)$$
@@ -31,6 +33,8 @@ With several peaks, the parameters are numbered (`mean1`, `std1`, `mean2`, ...).
 
 ## 3D Rice
 
+![3D Rice distributions with a small and a large spread](/assets/help/images/dd_rice.svg)
+
 The distribution of the distance between two points, if their relative position has a Gaussian spread in all three dimensions. Unlike a Gaussian, it is always zero at $r=0$. If the spread is much smaller than the distance, it is almost identical to a Gaussian.
 
 | Parameter | Description | Unit |
@@ -41,6 +45,8 @@ The distribution of the distance between two points, if their relative position 
 With several peaks, the parameters are numbered in the same way as for the Gaussians.
 
 ## Generalized Gaussian
+
+![Generalized Gaussians with different shapes](/assets/help/images/dd_gengauss.svg)
 
 A symmetric peak with an adjustable shape:
 
@@ -56,6 +62,8 @@ For $\beta=2$ this is a Gaussian, but with a standard deviation of $\sigma/\sqrt
 
 ## Skew Gaussian
 
+![Gaussians without skewness and with positive and negative skewness](/assets/help/images/dd_skewgauss.svg)
+
 A Gaussian that is broader on one side:
 
 $$P(r) \propto \exp\left(-\frac{(r-r_0)^2}{2\sigma^2}\right)\left(1+\mathrm{erf}\left(\alpha\,\frac{r-r_0}{\sqrt{2}\,\sigma}\right)\right)$$
@@ -70,6 +78,8 @@ The centre is only the mean distance if the skewness is zero.
 
 ## Worm Chain
 
+![Worm chains of the same length with different stiffness](/assets/help/images/dd_wormchain.svg)
+
 The end-to-end distance of a semi-flexible chain, close to the limit of a rigid rod. The distribution has a sharp edge near the contour length and a tail to shorter distances.
 
 | Parameter | Description | Unit |
@@ -81,6 +91,8 @@ The model is only valid for stiff chains, where the persistence length is not mu
 
 ## Gaussian Worm Chain
 
+![A worm chain with and without Gaussian broadening](/assets/help/images/dd_wormgauss.svg)
+
 The Worm Chain model, broadened by a Gaussian to account for the flexibility of the spin labels. It has one additional parameter:
 
 | Parameter | Description | Unit |
@@ -88,6 +100,8 @@ The Worm Chain model, broadened by a Gaussian to account for the flexibility of 
 | `std` | Width of the Gaussian | nm |
 
 ## Random Coil
+
+![Random coils with different numbers of residues](/assets/help/images/dd_randcoil.svg)
 
 The end-to-end distance of an unfolded peptide or protein, without a preferred structure:
 
