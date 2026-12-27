@@ -193,3 +193,5 @@ deernet/
 repo/
 .flatpak-builder/
 .flatpak
+*.lock
+.vscode/
