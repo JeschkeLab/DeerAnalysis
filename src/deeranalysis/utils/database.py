@@ -8,7 +8,7 @@ import os
 
 Base = declarative_base()
 
-DEFAULT_MAX_CACHED_JOBS = 20
+DEFAULT_MAX_CACHED_JOBS = 5
 CPU_CORES = os.cpu_count() or 1
 DEFAULT_MAX_WORKERS = max(1, CPU_CORES // 2)
 #: Arguments of `distance_axis` for fits of single and of several datasets. Finer steps fit narrow distributions better,
@@ -195,6 +195,24 @@ def get_session():
         return None
     return Session()
 
+def get_database_usage():
+    """Returns the size of the database file in bytes, as {"total", "saved", "jobs", "deleted"}.
+
+    "deleted" is the empty space left by deleted entries, which SQLite reuses but does not give back.
+    """
+    session = get_session()
+    page_size, pages, free_pages, jobs = (session.execute(text(query)).scalar() for query in (
+        "PRAGMA page_size", "PRAGMA page_count", "PRAGMA freelist_count",
+        "SELECT COALESCE(SUM(LENGTH(CAST(result_data AS BLOB))), 0) FROM jobs"))
+    session.close()
+    total, deleted = pages * page_size, free_pages * page_size
+    return {"total": total, "saved": total - deleted - jobs, "jobs": jobs, "deleted": deleted}
+
+def compact_db():
+    """Rewrites the database file without the empty space left by deleted entries."""
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("VACUUM"))
+
 def get_appearance_settings():
     """Returns (color_scheme, ui_scale, plot_theme) from Settings, with defaults."""
     session = get_session()
@@ -287,6 +305,21 @@ def reset_settings():
     session.query(Settings).update(unset)
     session.commit()
     session.close()
+
+def delete_fits(fit_ids):
+    """Delete fits, and their links to other fits and datasets, from the database."""
+    fit_ids = list(fit_ids)
+    session = get_session()
+    try:
+        # The links would otherwise stay, and be picked up by a later fit that gets the same id
+        session.execute(fit_global_datasets.delete().where(fit_global_datasets.c.fit_id.in_(fit_ids)))
+        session.execute(fit_siblings.delete().where(
+            fit_siblings.c.fit_id.in_(fit_ids) | fit_siblings.c.sibling_fit_id.in_(fit_ids)))
+        session.query(Fit).filter(Fit.id.in_(fit_ids)).delete(synchronize_session=False)
+        session.commit()
+    finally:
+        session.close()
+
 
 def check_delays(dataset):
     """Checks that for a given dataset, the entries in the delay column cover 

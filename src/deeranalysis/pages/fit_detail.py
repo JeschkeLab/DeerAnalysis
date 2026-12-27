@@ -14,11 +14,10 @@ import plotly.graph_objs as go
 import numpy as np
 import json
 
-from deeranalysis.utils.database import get_session, Dataset,check_delays, Fit,fit_global_datasets
+from deeranalysis.utils.database import get_session, Dataset,check_delays, Fit, delete_fits, fit_global_datasets
 from sqlalchemy.orm import undefer
 from deeranalysis.utils import create_subplot_figure,plotly_deerlab
 from deeranalysis.utils.deerlab_options import plotly_goodness_of_fit, plotly_lcurve, has_lcurve, plotly_dipolar_spectrum
-from deeranalysis.components.metadata_table import build_metadata_section,build_delays_table, metadata_long_values_model,build_delays_AGgrid,delays_columnDefs
 from deeranalysis.components.download_modal import create_fit_download_modal
 from deeranalysis.utils.deerlab_fitwarnings import warnings_from_dict, count_by_level
 from deeranalysis.components.warnings import warning_counts, list_of_warnings_card
@@ -784,15 +783,7 @@ def toggle_delete_modal(n_delete, n_cancel):
 )
 def delete_fit(n_clicks,fit_id):
     try:
-        session = get_session()
-        fit = session.query(Fit).filter_by(id=fit_id).first()
-        if fit is None:
-            session.close()
-            return _alert("Dataset not found in the database.", "danger", "Delete Error")
-
-        session.delete(fit)
-        session.commit()
-        session.close()
+        delete_fits([fit_id])
         return dcc.Location(pathname="/", id="fd-redirect-home"), False
     except Exception as exc:
-        return _alert(f"Error deleting dataset: {exc}", "danger", "Delete Error"), False
+        return _alert(f"Error deleting fit: {exc}", "danger", "Delete Error"), False

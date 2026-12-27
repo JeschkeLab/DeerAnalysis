@@ -14,21 +14,27 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
   of the cores.
 - Settings for the distance axis of single-dataset and of global fits, on the configuration page. Each can have a fixed
   step or a fixed number of points.
+- The configuration page shows the size of the database, and how much of it is empty space left by deleted items.
+  This space can be removed with the "Compact database" button.
 - The pathways offered on the fitting pages now depend on the experiment type of the selected datasets.
 - Pathway 5 is selected automatically for 5-pulse DEER, with a warning if it is deselected.
 - Pathway selection for background-only fits.
+- Several fits of a dataset can be selected and deleted at once, on the datasets and dataset detail pages.
 - Help for the dipolar pathways, background models, distance models, compactness, multi-start fitting and
   the start time `tmin` of a dataset.
 
 ### Changed
 
 - The app now has a light orange colour scheme.
+- By default, only the last 5 unsaved job results are kept instead of 20. A number that was saved before is kept.
 - Background-only fits now use the pathways and refocusing times of the experiment. Previously, they always used a
   single pathway refocusing at time zero ([#44]).
 - Pathways 2 and 3 of 4-pulse and 5-pulse DEER, RIDME and DQC now have the same amplitude when both are selected, as they
   are equally likely. This can be turned off on the configuration page.
 - DeerLab fits now use distance steps of 0.025 nm, and 0.05 nm for global and population fits. Previously, the distance
   range was usually divided into 100 points.
+- The metadata of a dataset is now shown with clear names and units, and pulse programs can be read, expanded and copied,
+  both when importing and on the dataset pages. CSV files show their metadata too when importing.
 - DeerLab 1.2 or later is now required.
 
 ### Fixed
@@ -48,6 +54,8 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 - The compactness switch having no effect on global fits.
 - Edit windows of the batch import opening again when more files are added.
 - Global fits ignoring a fixed regularisation parameter.
+- The open and download buttons in the tables of datasets and fits using the wrong row after sorting or filtering.
+- Deleted global and population fits leaving links behind, which a later fit could pick up.
 - The "Reset to Defaults" button on the configuration page doing nothing.
 - Missing χ² values and χ² warnings for DeerNet fits.
 - DeerNet fits ignoring the mask of a dataset.

@@ -8,7 +8,7 @@ from dash_iconify import DashIconify
 import numpy as np
 
 from deeranalysis.components.data_viewer import data_viewer_layout, plot_upload
-from deeranalysis.components.metadata_table import build_metadata_section_datarray, metadata_long_values_model
+from deeranalysis.components.metadata_table import metadata_section
 from deeranalysis.utils.deerlab_options import experiment_type_options
 from deeranalysis.components.help_modal import with_help
 from deeranalysis.utils.file_parser import group_uploaded_files, parse_file_group
@@ -132,7 +132,6 @@ def _error_card(index, title, message):
 
 def _item_modal(index, title, dataset_store, delays_data, tmin):
     page = f'batch-{index}'
-    metadata_children, long_values_store = build_metadata_section_datarray(dataset_store['attrs'], page=page)
     return dmc.Modal(
         id={'type': 'batch-modal', 'page': page},
         title=f"Edit Dataset — {title}",
@@ -140,9 +139,7 @@ def _item_modal(index, title, dataset_store, delays_data, tmin):
         opened=False,
         children=dmc.Grid([
             dmc.GridCol([
-                metadata_long_values_model(page),
                 dcc.Store(id={'type': 'dataset-store', 'page': page}, data=dataset_store),
-                dcc.Store(id={'type': 'metadata-modal-store', 'page': page}, data=long_values_store),
                 dmc.Autocomplete(id={'type': 'project-name', 'page': page}, label="Project Name", mb="sm"),
                 dmc.Autocomplete(id={'type': 'sample-name', 'page': page}, label="Sample Name", mb="sm"),
                 dmc.TextInput(id={'type': 'dataset-name', 'page': page}, label="Dataset Name", value=title, mb="sm"),
@@ -170,24 +167,7 @@ def _item_modal(index, title, dataset_store, delays_data, tmin):
                     className="ag-theme-alpine",
                     style={'height': '160px', 'width': '100%'},
                 ),
-                dmc.Accordion(
-                    children=[
-                        dmc.AccordionItem(
-                            value="parameters",
-                            children=[
-                                dmc.AccordionControl("Metadata"),
-                                dmc.AccordionPanel(
-                                    html.Div(
-                                        id={'type': "metadata-content", 'page': page},
-                                        children=metadata_children,
-                                        style={"maxHeight": "24vh", "overflow": "auto"},
-                                    )
-                                ),
-                            ],
-                        )
-                    ],
-                    mt="md",
-                ),
+                metadata_section(page),
             ], span=4),
             dmc.GridCol([
                 data_viewer_layout(page_id=page, masking_enabled=True, inital_figure=plot_upload(dataset_store)),
@@ -256,22 +236,6 @@ def handle_batch_upload(contents_list, filenames_list, cards, modals, next_index
 def open_batch_item_modal(n_clicks):
     # The clicks are reset, as this is called again whenever the items change
     return (True, 0) if n_clicks else (dash.no_update, dash.no_update)
-
-
-@callback(
-    Output({'type': 'metadata-value-modal', 'page': MATCH}, 'opened', allow_duplicate=True),
-    Output({'type': 'metadata-value-modal-text', 'page': MATCH}, 'value', allow_duplicate=True),
-    Input({'type': 'metadata-show-btn', 'page': MATCH, 'key': ALL}, 'n_clicks'),
-    State({'type': 'metadata-modal-store', 'page': MATCH}, 'data'),
-    prevent_initial_call=True,
-)
-def open_batch_metadata_modal(n_clicks_list, store_data):
-    if not any(n_clicks_list or []):
-        return dash.no_update, dash.no_update
-    triggered_id = dash.callback_context.triggered[0]['prop_id'].split('.')[0]
-    key = json.loads(triggered_id)['key']
-    full_value = (store_data or {}).get(key, "Value not found.")
-    return True, full_value
 
 
 @callback(

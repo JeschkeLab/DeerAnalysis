@@ -156,8 +156,6 @@ def _notify(title, message, icon, color, position='top-center'):
     Output({'type': 'delays-grid', 'page': MATCH}, 'rowData', allow_duplicate=True),
     Output({'type': 'data-viewer-plot', 'page': MATCH}, 'figure', allow_duplicate=True),
     Output({'type': 'tmin', 'page': MATCH}, 'value', allow_duplicate=True),
-    Output({'type': 'metadata-content', 'page': MATCH}, 'children', allow_duplicate=True),
-    Output({'type': 'metadata-modal-store', 'page': MATCH}, 'data', allow_duplicate=True),
     Input({'type': 'save-dataset-btn', 'page': MATCH}, 'n_clicks'),
     State({'type': 'project-name', 'page': MATCH}, 'value'),
     State({'type': 'sample-name', 'page': MATCH}, 'value'),
@@ -167,28 +165,28 @@ def _notify(title, message, icon, color, position='top-center'):
     prevent_initial_call=True,
 )
 def save_dataset(n_clicks, project_name, sample_name, dataset_name, dataset_store, experiment_type):
-    no_update_9 = (dash.no_update,) * 9
+    no_update_7 = (dash.no_update,) * 7
 
     if n_clicks is None:
-        return no_update_9
+        return no_update_7
 
     if not project_name or not sample_name or not dataset_name:
         _notify('Missing Information',
                 'Please fill in all required fields (Project, Sample, and Dataset names)',
                 'mdi:alert-circle-outline', 'warning')
-        return no_update_9
+        return no_update_7
 
     if dataset_store is None:
         _notify('No Dataset',
                 'No dataset loaded. Please upload or select a dataset first.',
                 'mdi:alert-circle-outline', 'warning')
-        return no_update_9
+        return no_update_7
 
     session = get_session()
     if session is None:
         _notify('Database Error', 'Could not connect to the database.',
                 'material-symbols:warning', 'danger')
-        return no_update_9
+        return no_update_7
 
     delays = dataset_store.get('delays', {})
 
@@ -229,4 +227,4 @@ def save_dataset(n_clicks, project_name, sample_name, dataset_name, dataset_stor
     _notify('Success',
             f"Dataset '{dataset_name}' successfully saved to project '{project_name}'!",
             'material-symbols:check-circle', 'success', position='bottom-right')
-    return '', '', '', None, [], plot_upload(None), 0, None, {}
+    return '', '', '', None, [], plot_upload(None), 0

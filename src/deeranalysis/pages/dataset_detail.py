@@ -6,16 +6,15 @@ import dash
 from dash import html, dcc, callback, Input, Output, State
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
-import dash_ag_grid as dag
 from dash_iconify import DashIconify
 import plotly.graph_objs as go
 import numpy as np
-import json
 import datetime as dt
 from deeranalysis.utils.database import get_session, Dataset, Fit, check_delays
 from sqlalchemy.orm import selectinload
 from deeranalysis.utils import create_subplot_figure
-from deeranalysis.components.metadata_table import build_metadata_section,build_delays_table, metadata_long_values_model,build_delays_AGgrid,delays_columnDefs
+from deeranalysis.components.fits_table import fits_table
+from deeranalysis.components.metadata_table import metadata_view, build_delays_AGgrid, delays_columnDefs
 from deeranalysis.components.download_modal import create_fit_download_modal, create_dataset_download_modal
 from deeranalysis.utils.deerlab_options import experiment_type_options
 from deeranalysis.utils.deerlab_fitwarnings import warnings_from_dict, count_by_level
@@ -76,11 +75,8 @@ def layout(dataset_id=None):
 
     # ---- prepare data -------------------------------------------------------
     fits_rows = _build_fits_rows(dataset)
-    meta_str   = json.dumps(dataset.meta,   indent=2) if dataset.meta   else "{}"
-    delays_str = json.dumps(dataset.delays, indent=2) if dataset.delays else "{}"
     created_str = str(dataset.created_at) if dataset.created_at else ""
 
-    metadata_children, long_values_store = build_metadata_section(dataset,delays=False)  # Pre-build metadata section to populate long_values_store for modals
     delays_children = build_delays_AGgrid(dataset,page_id,False) if dataset.delays else html.P("No delays available.", className="text-muted")
     tmin = np.min(dataset.t)*1e3 if dataset.t else 0
 
@@ -106,11 +102,9 @@ def layout(dataset_id=None):
     return html.Div([
         dcc.Store(id="dd-dataset-id", data=int(dataset_id)),
         dcc.Store(id={'type': 'dataset-store', 'page': page_id}, data=initial_store),
-        metadata_long_values_model(page_id),
         create_dataset_download_modal(page_id=page_id),
         create_fit_download_modal(page_id=page_id),
         dcc.Location(id="dd-redirect", refresh=True),
-        dcc.Store(id={"type":"metadata-modal-store","page":page_id}, data=long_values_store),  # Store for long metadata values for modals
         dmc.Modal(
             id="dd-delete-modal",
             title="Confirm Deletion",
@@ -233,19 +227,7 @@ def layout(dataset_id=None):
                 # Metadata
                 dmc.Paper([
                     dmc.Title("Metadata", order=4, mb="sm"),
-                    # dmc.Textarea(
-                    #     id="dd-metadata",
-                    #     value=meta_str,
-                    #     autosize=True,
-                    #     minRows=4,
-                    #     maxRows=16,
-                    #     style={"fontFamily": "monospace", "width": "100%"},
-                    # ),
-                    html.Div(
-                        metadata_children,
-                        id="metadata-content",
-                        style=STYLES["metadata"],
-                    ),
+                    html.Div(metadata_view(dataset.meta, page_id)),
                 ], p="md", mb="md", withBorder=True, radius="md"),
 
                 
@@ -263,15 +245,7 @@ def layout(dataset_id=None):
                 # Fits table
                 dmc.Paper([
                     dmc.Title("Fits", order=4, mb="sm"),
-                    dag.AgGrid(
-                        id="dd-fits-table",
-                        columnDefs=fits_columnDefs,
-                        defaultColDef={"sortable": True, "resizable": True},
-                        rowData=fits_rows,
-                        className="ag-theme-alpine",
-                        columnSize="sizeToFit",
-                        style={"height": "220px", "width": "100%"},
-                    ),
+                    fits_table(page_id, fits_columnDefs, fits_rows),
                 ], p="md", mb="md", withBorder=True, radius="md"),
 
             ], md=6),
@@ -558,24 +532,6 @@ def save_delays(n_clicks,dataset_id,rowData,tmin):
         return _alert(f"Error saving delays: {exc}", "danger", "Save Error")#,dash.no_update
 
 @callback(
-    Output({"type": "metadata-value-modal",'page': page_id}, "opened", allow_duplicate=True),
-    Output({"type": "metadata-value-modal-text",'page': page_id}, "value", allow_duplicate=True),
-    Input({"type": "metadata-show-btn", "key": dash.ALL}, "n_clicks"),
-    State({"type": "metadata-modal-store",'page': page_id}, "data"),
-    prevent_initial_call=True,
-)
-def open_metadata_modal(n_clicks_list, store_data):
-    ctx = dash.callback_context
-    if not ctx.triggered or not any(n for n in (n_clicks_list or []) if n):
-        return dash.no_update, dash.no_update
-
-    triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
-    key = json.loads(triggered_id)["key"]
-    full_value = (store_data or {}).get(key, "Value not found.")
-    return True, full_value
-
-
-@callback(
     Output({'type': 'dataset-store', 'page': page_id}, 'data', allow_duplicate=True),
     Input({"type": "tmin", 'page': page_id}, "value"),
     State({'type': 'dataset-store', 'page': page_id}, 'data'),
@@ -605,20 +561,15 @@ def rebuild_signal_figure_dd(store, masking_enabled):
     Output("dd-redirect", "pathname"),
     Output({"type": "fit-dl-modal", 'page': page_id}, "opened", allow_duplicate=True),
     Output({"type": "fit-dl-store", 'page': page_id}, "data", allow_duplicate=True),
-    Input("dd-fits-table", "cellRendererData"),
-    State("dd-fits-table", "rowData"),
+    Input({"type": "fits-table", "page": page_id}, "cellRendererData"),
     prevent_initial_call=True,
 )
-def fit_buttons(cellRendererData, rowData):
+def fit_buttons(cellRendererData):
     """Navigate to the fit page or open the download modal."""
     if cellRendererData is None or cellRendererData.get('colId') != 'Open':
         return dash.no_update
     action = (cellRendererData.get('value') or {}).get('action')
-    rowIndex = cellRendererData.get('rowIndex', None)
-    selected_row = rowData[rowIndex] if rowIndex is not None and rowIndex < len(rowData) else None
-    fit_id = selected_row.get('id') if selected_row else None
-    if fit_id is None:
-        return dash.no_update
+    fit_id = int(cellRendererData['rowId'])
     if action != 'left':  # right button -> download
         return dash.no_update, True, fit_id
     return f'/fit/{fit_id}', dash.no_update, dash.no_update

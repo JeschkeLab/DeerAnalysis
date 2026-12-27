@@ -8,10 +8,10 @@ import sys
 from deeranalysis.utils.logs_plugin import get_logs_api_db, set_logs_api_key
 from deeranalysis.utils.database import (
     get_appearance_settings, save_appearance_settings, get_job_settings, save_job_settings,
-    get_distance_axes, get_link_pathways, save_fit_settings, reset_settings,
+    compact_db, get_database_usage, get_session, get_distance_axes, get_link_pathways, save_fit_settings, reset_settings,
     CPU_CORES, DEFAULT_DISTANCE_AXES, DEFAULT_MAX_WORKERS, DEFAULT_MAX_CACHED_JOBS,
 )
-from deeranalysis.utils.job_tracking import prune_unsaved_jobs
+from deeranalysis.utils.job_tracking import count_running_jobs, prune_unsaved_jobs
 from deerlab import show_config
 dash.register_page(__name__, path='/config')
 page_id= 'config'
@@ -58,13 +58,40 @@ def distance_axis_input(fit, label, description):
     ], gap=0, mb="sm")
 
 
+#: Label and colour of the parts of the database, see `get_database_usage`
+DATABASE_PARTS = {
+    "saved": ("Saved fits and datasets", "brand"),
+    "jobs": ("Results in the job list", "warning"),
+    "deleted": ("Empty (deleted items)", "gray"),
+}
+
+
+def format_size(size):
+    return f"{size/1e9:.2f} GB" if size >= 1e9 else f"{size/1e6:.1f} MB"
+
+
+def database_usage():
+    """Bar and list of what takes up the space in the database."""
+    usage = get_database_usage()
+    return dmc.Stack([
+        dmc.Group([dmc.Text("Database size", size="sm", fw=500), dmc.Text(format_size(usage["total"]), size="sm")]),
+        dmc.ProgressRoot([dmc.ProgressSection(value=100*usage[part]/usage["total"], color=color)
+                          for part, (_, color) in DATABASE_PARTS.items()], size="lg"),
+        *[dmc.Group([dmc.Badge(color=color, variant="filled", circle=True, size="xs"),
+                     dmc.Text(label, size="sm", w=220, c="dimmed"), dmc.Text(format_size(usage[part]), size="sm")],
+                    gap="xs") for part, (label, color) in DATABASE_PARTS.items()],
+        dmc.Text("Empty space is reused for new fits. Compact the database to make the file smaller.",
+                 size="xs", c="dimmed"),
+    ], gap="xs")
+
+
 layout = dmc.Container([
     dmc.Title("Configuration", order=1, mb="md"),
     dmc.Divider(mb="lg"),
     
     dmc.Accordion(
         multiple=True,
-        value=["about","general","jobs","deerlab-fits"],
+        value=["about","general","database","jobs","deerlab-fits"],
         children=[
             # About / Version
             dmc.AccordionItem(
@@ -225,6 +252,18 @@ layout = dmc.Container([
                 ]
             ),
             
+
+            dmc.AccordionItem(
+                value="database",
+                children=[
+                    dmc.AccordionControl("Database", icon=DashIconify(icon="mdi:database", width=20)),
+                    dmc.AccordionPanel([
+                        html.Div(id="config-database-usage"),
+                        dmc.Button("Compact database", id="config-compact-btn", variant="outline", mt="sm",
+                                   leftSection=DashIconify(icon="mdi:archive-arrow-down-outline", width=20)),
+                    ]),
+                ],
+            ),
 
             # # DeerLab Settings
             # dmc.AccordionItem(
@@ -546,6 +585,38 @@ def load_appearance_on_page_load(*_):
 )
 def load_job_settings_on_page_load(*_):
     return get_job_settings()
+
+
+@callback(
+    Output("config-database-usage", "children"),
+    Input("config-notification", "action"),  # Saving can discard job results
+    Input("db-reset-modal", "opened"),
+)
+def show_database_usage(*_):
+    return database_usage() if get_session() else dash.no_update
+
+
+@callback(
+    Output("config-notification", "action", allow_duplicate=True),
+    Output("config-notification", "title", allow_duplicate=True),
+    Output("config-notification", "message", allow_duplicate=True),
+    Output("config-notification", "color", allow_duplicate=True),
+    Input("config-compact-btn", "n_clicks"),
+    running=[(Output("config-compact-btn", "loading"), True, False)],
+    prevent_initial_call=True,
+)
+def compact_database(n_clicks):
+    if not n_clicks:
+        return [dash.no_update] * 4
+    if count_running_jobs():
+        return "show", "Jobs running", "Wait until all jobs have finished before compacting the database.", "warning"
+    before = get_database_usage()["total"]
+    try:
+        compact_db()
+    except Exception as e:
+        return "show", "Error", f"Failed to compact the database: {e}", "danger"
+    return ("show", "Success",
+            f"Database compacted from {format_size(before)} to {format_size(get_database_usage()['total'])}", "success")
 
 
 @callback(

@@ -130,6 +130,22 @@ def test_clear_finished_jobs(temp_db):
     assert remaining_ids == {id_queued, id_running}
 
 
+def test_database_usage(temp_db):
+    job_id = create_job("non-parametric_fit", page="non-parametric", label="my-dataset")
+    update_job(job_id, status="done", result_data={"data": "x" * 1_000_000})
+    usage = db.get_database_usage()
+    assert usage["jobs"] == pytest.approx(1e6, rel=0.01)
+    clear_finished_jobs()
+    after = db.get_database_usage()
+    assert after["jobs"] == 0
+    assert after["deleted"] == pytest.approx(1e6, rel=0.01)
+    assert after["total"] == usage["total"] == after["saved"] + after["deleted"]
+    db.compact_db()
+    compacted = db.get_database_usage()
+    assert compacted["deleted"] == 0
+    assert compacted["total"] < 0.2 * after["total"]
+
+
 def test_max_workers_setting(temp_db):
     """Half of the cores by default, and never more than the computer has."""
     assert db.get_job_settings()[-1] == db.DEFAULT_MAX_WORKERS

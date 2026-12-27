@@ -289,7 +289,7 @@ def handle_action(data, rowData):
                 color='danger', duration=6000, position='top-center',
             )]})
             return dash.no_update, dash.no_update
-        store_data, metadata_children, long_values_store, delays_data, tmin = build_store_data(dataarray)
+        store_data, delays_data, tmin = build_store_data(dataarray)
 
         dash.set_props({'type': 'dataset-name', 'page': logs_import_page_id}, {"value": dataset.name})
         dash.set_props({'type': 'project-name', 'page': logs_import_page_id}, {"value": [p.name for p in dataset.projects][0] if dataset.projects else ""})
@@ -297,8 +297,6 @@ def handle_action(data, rowData):
         dash.set_props({'type': 'dataset-store', 'page': logs_import_page_id}, {"data": store_data})
         dash.set_props({'type': 'delays-grid', 'page': logs_import_page_id}, {"rowData": delays_data})
         dash.set_props({'type': 'tmin', 'page': logs_import_page_id}, {"value": tmin})
-        dash.set_props({"type": "metadata-content", "page": logs_import_page_id}, {"children": metadata_children})
-        dash.set_props({"type": "metadata-modal-store", "page": logs_import_page_id}, {"data": long_values_store})
         return False, True
     return dash.no_update, dash.no_update
 

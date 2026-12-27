@@ -2,14 +2,12 @@ import dash
 from dash import html, dcc, callback, Input, Output, State
 import dash_mantine_components as dmc
 from deeranalysis.utils.pulsespel_parser import parse_PulseSpel
-from deeranalysis.components.metadata_table import build_metadata_section_datarray, metadata_long_values_model
+from deeranalysis.components.metadata_table import metadata_section
 from deeranalysis.components.data_viewer import data_viewer_layout, plot_upload
 from deeranalysis.utils.deerlab_options import experiment_type_options
 from deeranalysis.components.help_modal import with_help
 import deeranalysis.components.dataset_form  # registers shared MATCH callbacks
 import dash_ag_grid as dag
-import json
-from deeranalysis.components.dmc_theme import STYLES
 
 page_id = 'logs-import'
 prefix = 'logs-import-'
@@ -22,8 +20,6 @@ def create_logs_import_modal(id="logs-import-modal", title="Import from LOGs"):
         size="80%",
         opened=False,
         children=[
-            metadata_long_values_model(page_id),
-            dcc.Store(id={"type": "metadata-modal-store", "page": page_id}, data=""),
             dcc.Store(id={'type': 'dataset-store', 'page': page_id}),
             dmc.Grid([
                 dmc.GridCol([
@@ -59,23 +55,7 @@ def create_logs_import_modal(id="logs-import-modal", title="Import from LOGs"):
                         className="ag-theme-alpine",
                         style={'height': '200px', 'width': '100%'},
                     ),
-                    dmc.Accordion(
-                        children=[
-                            dmc.AccordionItem(
-                                value="parameters",
-                                children=[
-                                    dmc.AccordionControl("Metadata"),
-                                    dmc.AccordionPanel(
-                                        children=html.Div(
-                                            id={'type': "metadata-content", 'page': page_id},
-                                            style=STYLES["metadata"],
-                                        )
-                                    ),
-                                ],
-                            )
-                        ],
-                        mt="md",
-                    ),
+                    metadata_section(page_id),
                 ], span=4),
                 dmc.GridCol([
                     data_viewer_layout(page_id=page_id, correct_phase=True, masking_enabled=True),
@@ -110,10 +90,9 @@ def build_store_data(dataarray):
         'tmin': tmin,
         'masked_indices': [],
     }
-    metadata_children, long_values_store = build_metadata_section_datarray(dataarray)
     delays_data = [{'parameter': k, 'value': v} for k, v in delays.items()]
 
-    return store_data, metadata_children, long_values_store, delays_data, tmin
+    return store_data, delays_data, tmin
 
 
 # --- Callbacks ---
@@ -129,21 +108,3 @@ def _build_signal_figure(dataset_store, correct_phase, masking_enabled):
     if dataset_store is None:
         return dash.no_update
     return plot_upload(dataset_store, correct_phase, masking_enabled)
-
-
-@callback(
-    Output({"type": "metadata-value-modal", 'page': page_id}, "opened", allow_duplicate=True),
-    Output({"type": "metadata-value-modal-text", 'page': page_id}, "value", allow_duplicate=True),
-    Input({"type": "metadata-show-btn", "key": dash.ALL}, "n_clicks"),
-    State({"type": "metadata-modal-store", "page": page_id}, "data"),
-    prevent_initial_call=True,
-)
-def open_metadata_modal(n_clicks_list, store_data):
-    ctx = dash.callback_context
-    if not ctx.triggered or not any(n for n in (n_clicks_list or []) if n):
-        return dash.no_update, dash.no_update
-
-    triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
-    key = json.loads(triggered_id)["key"]
-    full_value = (store_data or {}).get(key, "Value not found.")
-    return True, full_value
