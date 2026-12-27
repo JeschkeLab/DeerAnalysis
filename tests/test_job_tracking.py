@@ -7,6 +7,7 @@ import pytest
 from deeranalysis.components.jobs_drawer import _render_page_jobs
 from deeranalysis.utils import database as db
 from deeranalysis.utils.job_dispatch import _bootstrap_kwargs
+from deeranalysis.utils.logs_plugin import get_logs_api_db, set_logs_api_key
 from deeranalysis.utils.job_tracking import (
     create_job, update_job, get_job, list_jobs, list_jobs_for_page,
     count_running_jobs, to_jsonable, clear_finished_jobs,
@@ -136,3 +137,20 @@ def test_max_workers_setting(temp_db):
         db.save_job_settings(True, 20, saved)
         assert db.get_job_settings()[-1] == used
         assert _bootstrap_kwargs({"bootstrap_enabled": True, "bootstrap_samples": 50}) == {"bootstrap": 50, "bootcores": used}
+
+
+def test_reset_settings(temp_db):
+    """All settings return to their defaults, but the login of the logs API is kept."""
+    def settings():
+        return db.get_appearance_settings(), db.get_job_settings(), db.get_distance_axes()
+
+    defaults = settings()
+    db.save_appearance_settings("dark", 1.5, "seaborn")
+    db.save_job_settings(False, 5, 1)
+    db.save_distance_axes({**db.DEFAULT_DISTANCE_AXES, "global": {"mode": "points", "step": 0.1, "points": 50}})
+    set_logs_api_key("https://example.com", "key")
+    assert all(a != b for a, b in zip(settings(), defaults))
+
+    db.reset_settings()
+    assert settings() == defaults
+    assert get_logs_api_db() == ("https://example.com", "key")

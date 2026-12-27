@@ -37,6 +37,7 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 - The fit detail page failing to open for background-only fits, parametric fits, and fits with a fixed regularisation
   parameter.
 - Automatic fit names not updating on the background page.
+- The "Reset to Defaults" button on the configuration page doing nothing.
 - Missing χ² values and χ² warnings for DeerNet fits.
 - DeerNet fits ignoring the mask of a dataset.
 - The DeerNet page accepting 3-pulse DEER, which DeerNet does not support, and refusing RIDME, which it does.

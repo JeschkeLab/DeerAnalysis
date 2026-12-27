@@ -8,7 +8,7 @@ import sys
 from deeranalysis.utils.logs_plugin import get_logs_api_db, set_logs_api_key
 from deeranalysis.utils.database import (
     get_appearance_settings, save_appearance_settings, get_job_settings, save_job_settings,
-    get_distance_axes, save_distance_axes,
+    get_distance_axes, save_distance_axes, reset_settings,
     CPU_CORES, DEFAULT_DISTANCE_AXES, DEFAULT_MAX_WORKERS, DEFAULT_MAX_CACHED_JOBS,
 )
 from deeranalysis.utils.job_tracking import prune_unsaved_jobs
@@ -433,12 +433,14 @@ layout = dmc.Container([
     
     dmc.Space(h="md"),
 
+    dcc.Store(id="config-reset-store"),  # changes after a reset, to reload the settings shown
+
     dmc.Modal(
         id="config-reset-modal",
         title="Confirm Reset",
         centered=True,
         children=[
-            html.P("Are you sure you want to reset all settings to their default values? This action cannot be undone."),
+            html.P("Are you sure you want to reset all settings to their default values? Your logs API login, datasets and fits are kept. This action cannot be undone."),
             dmc.Group([
                 dmc.Button("Cancel", id="config-reset-cancel-btn", color="gray", variant="outline"),
                 dmc.Button("Confirm Reset", id="config-reset-confirm-btn", color="red")
@@ -517,8 +519,9 @@ def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs
     Output("config-ui-scale", "value"),
     Output("config-plot-theme", "value"),
     Input("config-dark-mode", "id"),
+    Input("config-reset-store", "data"),
 )
-def load_appearance_on_page_load(_):
+def load_appearance_on_page_load(*_):
     color_scheme, scale, plot_theme = get_appearance_settings()
     return color_scheme == "dark", scale, plot_theme or "auto"
 
@@ -528,16 +531,18 @@ def load_appearance_on_page_load(_):
     Output("config-max-cached-jobs", "value"),
     Output("config-max-workers", "value"),
     Input("config-auto-save-fits", "id"),
+    Input("config-reset-store", "data"),
 )
-def load_job_settings_on_page_load(_):
+def load_job_settings_on_page_load(*_):
     return get_job_settings()
 
 
 @callback(
     *[Output(i, "value") for i in DISTANCE_AXIS_IDS],
     Input("config-save-btn", "id"),
+    Input("config-reset-store", "data"),
 )
-def load_distance_axes_on_page_load(_):
+def load_distance_axes_on_page_load(*_):
     axes = get_distance_axes()
     return [axes[i["fit"]][i["field"]] for i in DISTANCE_AXIS_IDS]
 
@@ -601,23 +606,30 @@ def download_deernet_models(n_clicks):
 @callback(
     Output("config-reset-modal", "opened", allow_duplicate=True),
     Input("config-reset-cancel-btn", "n_clicks"),
+    prevent_initial_call=True
+)
+def close_reset_modal(_):
+    return False
+
+
+@callback(
+    Output("config-reset-modal", "opened", allow_duplicate=True),
+    Output("config-reset-store", "data"),
+    Output("config-notification", "action", allow_duplicate=True),
+    Output("config-notification", "title", allow_duplicate=True),
+    Output("config-notification", "message", allow_duplicate=True),
+    Output("config-notification", "color", allow_duplicate=True),
+    Output("color-scheme-store", "data", allow_duplicate=True),
+    Output("ui-scale-store", "data", allow_duplicate=True),
+    Output("plot-theme-store", "data", allow_duplicate=True),
     Input("config-reset-confirm-btn", "n_clicks"),
     prevent_initial_call=True
 )
-def close_reset_modal(n_clicks_cancel, n_clicks_confirm):
-    ctx = dash.callback_context
-    if not ctx.triggered:
-        return False
-    button_id = ctx.triggered[0]['prop_id'].split('.')[0]
-    
-    if button_id == "config-reset-confirm-btn" and n_clicks_confirm:
-        # Here you would reset the configuration to defaults
-        # For now, just show a success notification
-        return False  # Close the modal after confirming reset
-    elif button_id == "config-reset-cancel-btn" and n_clicks_cancel:
-        return False  # Close the modal if cancel is clicked
-    
-    return dash.no_update  # Do not change modal state for other cases
+def confirm_reset(n_clicks):
+    if not n_clicks:
+        return [dash.no_update] * 9
+    reset_settings()
+    return False, n_clicks, "show", "Success", "Settings reset to their defaults", "green", *get_appearance_settings()
 
 
 @callback(

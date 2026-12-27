@@ -267,6 +267,16 @@ def save_distance_axes(distance_axes):
     session.commit()
     session.close()
 
+def reset_settings():
+    """Resets all settings to their defaults, except for the login of the logs API."""
+    session = get_session()
+    if session is None:
+        return
+    unset = {name: None for name in Settings.__table__.columns.keys() if name not in ("id", "logs_url", "logs_api_key")}
+    session.query(Settings).update(unset)
+    session.commit()
+    session.close()
+
 def check_delays(dataset):
     """Checks that for a given dataset, the entries in the delay column cover 
     the requirements. E.g. for 4p DEER we need tau1, tau2 and deadtime and for 
