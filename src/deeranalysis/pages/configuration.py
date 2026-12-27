@@ -8,7 +8,7 @@ import sys
 from deeranalysis.utils.logs_plugin import get_logs_api_db, set_logs_api_key
 from deeranalysis.utils.database import (
     get_appearance_settings, save_appearance_settings, get_job_settings, save_job_settings,
-    DEFAULT_MAX_CACHED_JOBS,
+    CPU_CORES, DEFAULT_MAX_WORKERS, DEFAULT_MAX_CACHED_JOBS,
 )
 from deeranalysis.utils.job_tracking import prune_unsaved_jobs
 from deerlab import show_config
@@ -143,6 +143,23 @@ layout = dmc.Container([
                                 w="90%",
                                 mb="sm",
                             ),
+                            dmc.Stack([
+                                dmc.Text("CPU cores", size="sm", fw=500),
+                                dmc.Text("How many cores to use for running fits in parallel, in AutoFit and for "
+                                         "bootstrapping. More is faster, but needs more memory and can slow down "
+                                         "other programs.", size="xs", c="dimmed"),
+                                dmc.Slider(
+                                    id="config-max-workers",
+                                    value=DEFAULT_MAX_WORKERS,
+                                    min=1,
+                                    max=CPU_CORES,
+                                    step=1,
+                                    marks=[{"value": n, "label": str(n)}
+                                           for n in sorted({1, DEFAULT_MAX_WORKERS, CPU_CORES})],
+                                    mt="xs",
+                                    mb="xl",
+                                ),
+                            ], gap=0, mb="sm"),
                             dmc.Select(
                                 id="config-plot-theme",
                                 label="Plot Theme",
@@ -428,10 +445,11 @@ clientside_callback(
     State("config-logs-api-key", "value"),
     State("config-auto-save-fits", "checked"),
     State("config-max-cached-jobs", "value"),
+    State("config-max-workers", "value"),
     prevent_initial_call=True
 )
 def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs_api_key,
-                       auto_save_fits, max_cached_jobs):
+                       auto_save_fits, max_cached_jobs, max_workers):
     if n_clicks:
         try:
             if logs_url and logs_api_key:
@@ -441,7 +459,7 @@ def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs
             theme = plot_theme or "auto"
             save_appearance_settings(color_scheme, scale, theme)
             max_cached = int(max_cached_jobs) if max_cached_jobs else DEFAULT_MAX_CACHED_JOBS
-            save_job_settings(bool(auto_save_fits), max_cached)
+            save_job_settings(bool(auto_save_fits), max_cached, max_workers)
             prune_unsaved_jobs(max_cached)
             return "show", "Success", "Configuration saved successfully", "green", color_scheme, scale, theme
         except Exception as e:
@@ -463,11 +481,11 @@ def load_appearance_on_page_load(_):
 @callback(
     Output("config-auto-save-fits", "checked"),
     Output("config-max-cached-jobs", "value"),
+    Output("config-max-workers", "value"),
     Input("config-auto-save-fits", "id"),
 )
 def load_job_settings_on_page_load(_):
-    auto_save, max_cached = get_job_settings()
-    return auto_save, max_cached
+    return get_job_settings()
 
 
 @callback(

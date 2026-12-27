@@ -2,7 +2,8 @@ import numpy as np
 from scipy.optimize import curve_fit
 import deerlab as dl
 import matplotlib.pyplot as plt
-from deeranalysis.utils.deerlab_options import background_only_model, experiment_info, get_experiment_option
+from deeranalysis.utils.deerlab_options import background_only_model, dists_stats_to_list, experiment_info, fit_to_dict, get_experiment_option
+from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 from scipy.integrate import cumulative_trapezoid
 import logging
 import importlib
@@ -179,12 +180,8 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
 
     # Find mask if needed
 
-    if "mask" in kwargs:
-        mask = kwargs["mask"]
-        noiselvl = dl.noiselevel(Vexp[mask])
-    else:
-        noiselvl = dl.noiselevel(Vexp)
-        mask=None
+    mask = kwargs.get("mask")
+    noiselvl = dl.noiselevel(Vexp if mask is None else Vexp[mask])
 
     # Determine the pathways
     est_MNR = MNR_estimate(Vexp,t,mask=mask)
@@ -334,6 +331,16 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
     
     return fit
 
+def fit_summary(fit):
+    """Dictionary of a fit from `deerlab_fitting` or `deernet2` with its statistics and warnings, for storage in the database."""
+    # DeerNet has no DeerLab model, so only its goodness of fit is checked
+    warnings = check_fit_results(fit, getattr(fit, "Vmodel", None))
+    return {**fit_to_dict(fit),
+            "dist_stats": dists_stats_to_list(*dl.diststats(fit.r, fit.P, fit.PUncert)),
+            "gof": fit.stats,
+            "warnings": warnings_to_dict(warnings)}
+
+
 def background_func(t, fit):
     Vmodel = fit.Vmodel
     Bmodel = fit.Bmodel
@@ -427,12 +434,8 @@ def deerlab_background_only(dataset, bg_model=dl.bg_hom3d, pathways=None, verbos
     Vexp /= Vexp.max()
 
     
-    if "mask" in kwargs:
-        mask = kwargs["mask"]
-        noiselvl = dl.noiselevel(Vexp[mask])
-    else:
-        noiselvl = dl.noiselevel(Vexp)
-        mask=None
+    mask = kwargs.get("mask")
+    noiselvl = dl.noiselevel(Vexp if mask is None else Vexp[mask])
     
     # Default fit parameters
     defualt_fit_params = {'regparam':'bic','nnlsSolver':'qp'}

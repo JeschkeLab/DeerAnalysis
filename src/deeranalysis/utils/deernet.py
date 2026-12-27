@@ -9,7 +9,8 @@ import scipy.constants as const
 import h5py as h5
 import onnxruntime as rt
 import os
-from deerlab import UQResult,FitResult,goodness_of_fit, noiselevel
+from deerlab import UQResult,FitResult,goodness_of_fit, noiselevel, correctphase
+from deeranalysis.utils.deerlab_options import deernet_experiments, get_experiment_option
 
 @dataclass
 class DEERnetResult:
@@ -357,7 +358,7 @@ def deernet(dataset, providor=None) -> DEERnetResult:
     return fitresult
 
 
-def deernet2(dataset, model_size, providor=None,model_dir=None) -> DEERnetResult:
+def deernet2(dataset, model_size, providor=None,model_dir=None,mask=None) -> DEERnetResult:
     """deernet2 [This is a placeholder for a future version of deernet that will be able to accomodate different model sizes. The current version of deernet only works with 512 data points. This function will be developed in the future to allow for more flexible input sizes.]
 
     :param dataset: [description]
@@ -366,6 +367,8 @@ def deernet2(dataset, model_size, providor=None,model_dir=None) -> DEERnetResult
     :type model_size: int
     :param providor: [description], defaults to None
     :type providor: [type], optional
+    :param mask: [False for the points to leave out], defaults to None
+    :type mask: np.ndarray, optional
     :return: [description]
     :rtype: DEERnetResult
     """
@@ -376,14 +379,13 @@ def deernet2(dataset, model_size, providor=None,model_dir=None) -> DEERnetResult
         raise ValueError('model_size must be one of [128,256,512]')
     dist_size = 512
     
-    if dataset.attrs['seq_name'] == '4pDEER':
-        exp_type = 'deer'
-    elif dataset.attrs['seq_name'] == 'RIDME':
-        exp_type = 'ridme'
-    elif dataset.attrs['seq_name'].lower() == 'single':
-            exp_type = 'deer'
-    else:
-        raise ValueError(f'Experiment type {dataset.attrs['seq_name']} not supported for deernet2. Supported types are 4pDEER, Single, RIDME.')
+    option = get_experiment_option(dataset)
+    if 'deernet' not in option:
+        raise ValueError(f"Experiment type {option['value']} is not supported by DeerNet. Supported types are {', '.join(deernet_experiments)}.")
+    exp_type = option['deernet']
+
+    if mask is not None:
+        dataset = dataset[mask]
 
 
     if 't' in dataset.coords:
@@ -394,6 +396,9 @@ def deernet2(dataset, model_size, providor=None,model_dir=None) -> DEERnetResult
     t_min = time_axis.min()
     data_axis = dataset.values
     
+    # Noise level of the whole trace, as used for the chi-squared of DeerLab fits
+    V = correctphase(data_axis) if np.iscomplexobj(data_axis) else data_axis
+    trace_noiselvl = noiselevel(V / V.max())
     time_axis, data_axis, t_shift = deernet_prep(time_axis, data_axis)
     noiselvl = noiselevel(data_axis)
     # resample the input data to match input dimension
@@ -572,6 +577,7 @@ def deernet2(dataset, model_size, providor=None,model_dir=None) -> DEERnetResult
 
     stats = {}
     stats['rmsd'] = np.sqrt(np.mean(residuals**2))
+    stats['chi2red'] = np.mean(residuals**2) / trace_noiselvl**2
     stats['R2'] = 1 - np.sum((residuals)**2)/np.sum((modelUncert.mean-np.mean(modelUncert.mean))**2)
     MNR = dataset.mdpths_av[0][0] / noiselvl
     stats['MNR'] = MNR

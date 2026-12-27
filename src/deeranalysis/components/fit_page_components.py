@@ -397,6 +397,27 @@ def dipolar_spectrum_tab(page_id):
     ], style={'flex': '1', 'display': 'flex', 'flexDirection': 'column', 'minHeight': 0})
     return tabstab, panel
 
+def fit_tab_contents(fit_dict):
+    """
+    Contents of the result tabs for a stored fit.
+
+    Returns
+    -------
+    tuple
+        The goodness-of-fit figure, the L-curve figure, the data of the distance statistics table and the dipolar
+        spectrum figure.
+    """
+    fit = dl.json_loads(fit_dict['data'])
+    dist_stats = {
+        "head": ["Statistic", "Value", "Confidence Interval (95%)"],
+        "body": [
+            [k, f"{v['value']:.3f}", f"[{v['ci'][0]:.3f}, {v['ci'][1]:.3f}]" if v['ci'] else "N/A"]
+            for k, v in fit_dict['dist_stats'].items()
+        ]
+    }
+    return plotly_goodness_of_fit(fit), plotly_lcurve(fit), dist_stats, plotly_dipolar_spectrum(fit)
+
+
 def fit_results_tabs(*tabs):
     """
     Creates a Mantine Paper component containing Tabs for the given tabs. Defaults value to the first tab provided.

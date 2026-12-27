@@ -1,6 +1,7 @@
 import deerlab as dl
 import plotly.graph_objs as go
 import plotly.express.colors as colors
+from plotly.subplots import make_subplots
 import numpy as np
 import xarray as xr
 
@@ -14,14 +15,17 @@ regparam_options = [
 ]
 
 experiment_type_options = [
-    {"label": "Single Pathway", "value": "single", "max_pathways": 1, "delays": [], 'link': None},
-    {"label": "4-pulse DEER", "value": "4pDEER", "model": "ex_4pdeer", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "Single Pathway", "value": "single", "deernet": "deer", "max_pathways": 1, "delays": [], 'link': None},
+    {"label": "4-pulse DEER", "value": "4pDEER", "model": "ex_4pdeer", "deernet": "deer", "max_pathways": 4, "delays": ['tau1', 'tau2']},
     {"label": "3-pulse DEER", "value": "3pDEER", "model": "ex_3pdeer", "max_pathways": 2, "delays": ['tau1']},
     {"label": "5-pulse DEER", "value": "5pDEER", "model": "ex_fwd5pdeer", "max_pathways": 5, "recommended_pathways": [5], "delays": ['tau1', 'tau2', 'tau3']},
-    {"label": "RIDME", "value": "RIDME", "model": "ex_ridme", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "RIDME", "value": "RIDME", "model": "ex_ridme", "deernet": "ridme", "max_pathways": 4, "delays": ['tau1', 'tau2']},
     {"label": "SIFTER", "value": "SIFTER", "model": "ex_sifter", "max_pathways": 3, "delays": ['tau1', 'tau2']},
     {"label": "DQC", "value": "DQC", "model": "ex_dqc", "max_pathways": 3, "delays": ['tau1', 'tau2', 'tau3']},
     ]
+
+#: Experiment types which DeerNet has networks for
+deernet_experiments = [option['value'] for option in experiment_type_options if 'deernet' in option]
 
 def get_experiment_option(dataset, default='single'):
     """The experiment_type_options entry of a dataset, or that of the default type if it does not have a type."""
@@ -288,6 +292,49 @@ def plotly_comparison(results, titles=None, offset=0.3, ci=95, show_ci=True, sho
                 fig.add_trace(go.Scatter(x=r, y=PUncert[:, 1], mode='lines', line=dict(width=0, color=colour_scheme_light[i]), legendgroup=titles[i], fill='tonexty', name=ci_label), row=1, col=2)
 
     return fig
+
+def autofit_colour(index):
+    """Colour of a fit in the autofit plot and table."""
+    palette = colour_scheme_dark + colors.qualitative.Dark24
+    return palette[index % len(palette)]
+
+
+def plotly_autofit(results=None, selection=()):
+    """
+    Overlay several fits of the same dataset in the time and distance domain.
+
+    Parameters
+    ----------
+    results : dict, optional
+        The data `t` and `V`, and a list of `fits` with `name`, `t`, `model`, `background`, `r`, `P_model` and the
+        confidence interval `ci` of P(r).
+    selection : list of int
+        Indices of the fits to plot.
+    """
+    fig = make_subplots(rows=1, cols=2, subplot_titles=["Time Domain", "Distance Distribution"], horizontal_spacing=0.1)
+    fig.update_xaxes(title_text="Time (µs)", row=1, col=1)
+    fig.update_yaxes(title_text="Signal (a.u.)", row=1, col=1)
+    fig.update_xaxes(title_text="Distance (nm)", row=1, col=2)
+    fig.update_yaxes(title_text="P(r) (nm⁻¹)", row=1, col=2)
+    if not results:
+        return fig
+
+    fig.add_scatter(x=results["t"], y=results["V"], mode="markers", name="Data", marker={"color": "gray", "size": 4},
+                    row=1, col=1)
+    for i in selection:
+        fit = results["fits"][i]
+        style = {"name": fit["name"], "legendgroup": fit["name"], "mode": "lines"}
+        line = {"color": autofit_colour(i), "width": 2}
+        fill = "rgba({}, {}, {}, 0.12)".format(*colors.hex_to_rgb(line["color"]))
+        lower, upper = np.transpose(fit["ci"])
+        fig.add_scatter(x=fit["t"], y=fit["model"], line=line, **style, row=1, col=1)
+        fig.add_scatter(x=fit["t"], y=fit["background"], line={**line, "width": 1, "dash": "dash"}, showlegend=False,
+                        **style, row=1, col=1)
+        fig.add_scatter(x=fit["r"] + fit["r"][::-1], y=[*upper, *lower[::-1]], fill="toself", fillcolor=fill,
+                        line={"width": 0}, showlegend=False, hoverinfo="skip", **style, row=1, col=2)
+        fig.add_scatter(x=fit["r"], y=fit["P_model"], line=line, showlegend=False, **style, row=1, col=2)
+    return fig
+
 
 def plotly_deerlab(fitresult=None, orientation='h', index=None,
                     showPathways=False, showPopulation=False,linewidth=3,

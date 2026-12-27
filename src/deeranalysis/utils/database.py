@@ -9,6 +9,8 @@ import os
 Base = declarative_base()
 
 DEFAULT_MAX_CACHED_JOBS = 20
+CPU_CORES = os.cpu_count() or 1
+DEFAULT_MAX_WORKERS = max(1, CPU_CORES // 2)
 
 fit_global_datasets = Table('fit_global_datasets', Base.metadata,
     Column('fit_id', Integer, ForeignKey('fits.id', ondelete='CASCADE'), primary_key=True),
@@ -99,6 +101,7 @@ class Job(Base):
     params = Column(JSON, nullable=True)          # serialized fit kwargs
     result_data = deferred(Column(JSON, nullable=True))  # serialized fit result once done; deferred (large)
     message = Column(String, nullable=True)
+    progress = Column(JSON, nullable=True)        # counts of finished fits, if the job runs several (see count_fits)
     error = Column(String, nullable=True)
     # Whether the result has been persisted as Fit row(s). No column default on purpose: rows
     # from before this column existed stay NULL and are treated as saved (they were auto-saved).
@@ -120,6 +123,7 @@ class Settings(Base):
     plot_theme = Column(String, nullable=True, default="auto")
     auto_save_fits = Column(Boolean, nullable=True, default=False)
     max_cached_jobs = Column(Integer, nullable=True, default=DEFAULT_MAX_CACHED_JOBS)
+    max_workers = Column(Integer, nullable=True)  # None: DEFAULT_MAX_WORKERS
     
 # Database setup
 # db_path = 'sqlite:///deeranalysis.db'
@@ -211,19 +215,19 @@ def save_appearance_settings(color_scheme, ui_scale, plot_theme="auto"):
     session.commit()
 
 def get_job_settings():
-    """Returns (auto_save_fits, max_cached_jobs) from Settings, with defaults."""
+    """Returns (auto_save_fits, max_cached_jobs, max_workers) from Settings, with defaults."""
     session = get_session()
     if session is None:
-        return True, DEFAULT_MAX_CACHED_JOBS
+        return True, DEFAULT_MAX_CACHED_JOBS, DEFAULT_MAX_WORKERS
     settings = session.query(Settings).first()
     session.close()
     if not settings:
-        return True, DEFAULT_MAX_CACHED_JOBS
+        return True, DEFAULT_MAX_CACHED_JOBS, DEFAULT_MAX_WORKERS
     auto_save = settings.auto_save_fits if settings.auto_save_fits is not None else True
     max_cached = settings.max_cached_jobs if settings.max_cached_jobs is not None else DEFAULT_MAX_CACHED_JOBS
-    return bool(auto_save), int(max_cached)
+    return bool(auto_save), int(max_cached), min(settings.max_workers or DEFAULT_MAX_WORKERS, CPU_CORES)
 
-def save_job_settings(auto_save_fits, max_cached_jobs):
+def save_job_settings(auto_save_fits, max_cached_jobs, max_workers=None):
     session = get_session()
     if session is None:
         return
@@ -232,6 +236,7 @@ def save_job_settings(auto_save_fits, max_cached_jobs):
         settings = Settings()
     settings.auto_save_fits = bool(auto_save_fits)
     settings.max_cached_jobs = int(max_cached_jobs)
+    settings.max_workers = max_workers
     session.add(settings)
     session.commit()
     session.close()

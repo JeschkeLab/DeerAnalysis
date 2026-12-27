@@ -10,7 +10,7 @@ from deeranalysis.components.dataset_search_model import create_dataset_modal
 from deeranalysis.components.setup_modal_desktop import get_DeerAnalysis_directory
 from deeranalysis.components.download_modal import create_fit_download_modal
 
-from deeranalysis.utils.deerlab_options import  plotly_goodness_of_fit, plotly_deerlab, name_dataset_from_dict, plotly_dipolar_spectrum
+from deeranalysis.utils.deerlab_options import deernet_experiments, plotly_goodness_of_fit, plotly_deerlab, name_dataset_from_dict, plotly_dipolar_spectrum
 from deeranalysis.utils.database import get_session, Dataset, Fit
 from deeranalysis.utils import create_subplot_figure, dataarray_from_database_entry
 from deeranalysis.utils.job_tracking import create_job, get_job
@@ -121,9 +121,9 @@ def queue_fit(n_clicks, dataset_id, model_size, fit_name):
         session.close()
         return dash.no_update, dash.no_update
     label = dataset_entry.name
-    if dataset_entry.exp not in ['4pDEER', '3pDEER', 'single']:
+    if dataset_entry.exp not in deernet_experiments:
         session.close()
-        alert = dmc.Alert(f"Dataset {label} has unsupported experiment type '{dataset_entry.exp}'. Only 'single','4pDEER' and '3pDEER' are supported.!",
+        alert = dmc.Alert(f"Dataset {label} has unsupported experiment type '{dataset_entry.exp}'. Supported types are {', '.join(deernet_experiments)}.",
                           title='Error!', color="red", duration=10000, withCloseButton=True)
         return alert, dash.no_update
     session.close()
@@ -221,16 +221,5 @@ def update_plots_tables(fit_dict):
 
     if not fit_dict or 'data' not in fit_dict:
         return dash.no_update
-    fit = dl.json_loads(fit_dict['data'])
-    gof_fig = plotly_goodness_of_fit(fit)
-    dip_spectrum_fig = plotly_dipolar_spectrum(fit)
-
-    dist_stats_dict = fit_dict['dist_stats']
-    dist_stats_output = {
-        "head": ["Statistic", "Value", "Confidence Interval (95%)"],
-        "body": [
-            [k, f"{v['value']:.3f}", f"[{v['ci'][0]:.3f}, {v['ci'][1]:.3f}]" if v['ci'] else "N/A"]
-            for k, v in dist_stats_dict.items()
-        ]
-    }
-    return gof_fig, dist_stats_output,dip_spectrum_fig
+    gof_fig, _, dist_stats, dip_spectrum_fig = fpc.fit_tab_contents(fit_dict)
+    return gof_fig, dist_stats, dip_spectrum_fig

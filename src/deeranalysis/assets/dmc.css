@@ -62,6 +62,14 @@ html[data-mantine-color-scheme="dark"] .ag-theme-alpine {
     --ag-tooltip-background-color:       var(--mantine-color-dark-5);
 }
 
+/* AutoFit results: all fits start selected, so don't highlight them, and fit the height to the rows */
+#autofit-table {
+    --ag-selected-row-background-color: transparent;
+}
+#autofit-table .ag-center-cols-viewport {
+    min-height: 0;
+}
+
 .mantine-Notification-root {
     min-width: 480px;
     max-width: 720px;

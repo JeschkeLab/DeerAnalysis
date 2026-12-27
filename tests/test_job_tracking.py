@@ -4,7 +4,9 @@ import tempfile
 import numpy as np
 import pytest
 
+from deeranalysis.components.jobs_drawer import _render_page_jobs
 from deeranalysis.utils import database as db
+from deeranalysis.utils.job_dispatch import _bootstrap_kwargs
 from deeranalysis.utils.job_tracking import (
     create_job, update_job, get_job, list_jobs, list_jobs_for_page,
     count_running_jobs, to_jsonable, clear_finished_jobs,
@@ -53,6 +55,19 @@ def test_update_job(temp_db):
     job = get_job(job_id)
     assert job.status == "error"
     assert job.error == "boom"
+
+
+def test_job_panel_shows_progress_of_current_job(temp_db):
+    """AutoFit only shows its latest job, with the counts of each fit type. Other pages list recent jobs."""
+    for page in ("autofit", "global"):
+        for label in ("first", "second"):
+            job_id = create_job("fit", page=page, label=label)
+            update_job(job_id, status="running",
+                       progress=[{"name": "Gaussian", "acceptable": 2, "rejected": 5, "total": 24}])
+    panel = str(_render_page_jobs("autofit"))
+    assert "second" in panel and "first" not in panel
+    assert "2 acceptable · 5 rejected · 17 left" in panel
+    assert "first" in str(_render_page_jobs("global"))
 
 
 def test_result_data_is_deferred(temp_db):
@@ -112,3 +127,12 @@ def test_clear_finished_jobs(temp_db):
 
     remaining_ids = {j.id for j in list_jobs()}
     assert remaining_ids == {id_queued, id_running}
+
+
+def test_max_workers_setting(temp_db):
+    """Half of the cores by default, and never more than the computer has."""
+    assert db.get_job_settings()[-1] == db.DEFAULT_MAX_WORKERS
+    for saved, used in [(None, db.DEFAULT_MAX_WORKERS), (1, 1), (db.CPU_CORES + 5, db.CPU_CORES)]:
+        db.save_job_settings(True, 20, saved)
+        assert db.get_job_settings()[-1] == used
+        assert _bootstrap_kwargs({"bootstrap_enabled": True, "bootstrap_samples": 50}) == {"bootstrap": 50, "bootcores": used}

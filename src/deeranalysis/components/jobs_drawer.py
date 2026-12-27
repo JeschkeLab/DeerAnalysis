@@ -1,5 +1,5 @@
-"""Background jobs drawer: lists queued/running/finished fits and is the sole place jobs can be
-cancelled from (the drawer is mounted once in app.py's top-level layout, so it stays present
+"""Background jobs drawer: lists queued/running/finished fits and lets jobs be cancelled, as do the
+job panels of the pages (the drawer is mounted once in app.py's top-level layout, so it stays present
 across page navigation, unlike per-page components).
 
 Dash's `background_callback` does not allow pattern-matching (MATCH/ALL) ids in its `cancel=`
@@ -31,6 +31,7 @@ PAGE_POLL_ACTIVE_MS = 2000
 POLL_IDLE_MS = 10000
 
 PAGE_ROUTES = {
+    'autofit': '/autofit',
     'non-parametric': '/nonparametric',
     'parametric': '/parametric',
     'background': '/background',
@@ -87,6 +88,7 @@ def jobs_drawer():
         dcc.Interval(id="jobs-poll-interval", interval=DRAWER_POLL_ACTIVE_MS),
         dcc.Store(id="jobs-slot-assignments", storage_type="memory", data={}),
         *slot_stores,
+        *[dcc.Store(id=f"job-slot-cancel-{i}") for i in range(MAX_CONCURRENT_JOBS)],
     )
 
 
@@ -211,6 +213,25 @@ def wake_drawer_poll(pending_job_ids):
     return no_update
 
 
+@callback(
+    *[Output(f"job-slot-cancel-{i}", "data") for i in range(MAX_CONCURRENT_JOBS)],
+    Input({"type": "cancel-job-btn", "page": ALL, "job": ALL}, "n_clicks"),
+    State("jobs-slot-assignments", "data"),
+    prevent_initial_call=True,
+)
+def cancel_page_job(_n_clicks, slot_assignments):
+    """Cancel a job from the panel of its page. If it is running, this also stops the worker of its slot."""
+    unchanged = [no_update] * MAX_CONCURRENT_JOBS
+    if not ctx.triggered or not ctx.triggered[0]["value"]:  # the panel was only re-rendered
+        return unchanged
+    job = get_job(ctx.triggered_id["job"])
+    if job is None or job.status not in ("queued", "running"):
+        return unchanged
+    update_job(job.id, status="cancelled")
+    return [job.id if (slot_assignments or {}).get(str(i)) == job.id else no_update
+            for i in range(MAX_CONCURRENT_JOBS)]
+
+
 def _make_cancel_callback(slot):
     @callback(
         Output(f"job-slot-trigger-{slot}", "data", allow_duplicate=True),
@@ -234,7 +255,7 @@ def _make_slot_worker(slot):
         Output(f"job-slot-trigger-{slot}", "data", allow_duplicate=True),
         Input(f"job-slot-trigger-{slot}", "data"),
         background=True,
-        cancel=[Input(f"cancel-slot-btn-{slot}", "n_clicks")],
+        cancel=[Input(f"cancel-slot-btn-{slot}", "n_clicks"), Input(f"job-slot-cancel-{slot}", "data")],
         prevent_initial_call=True,
     )
     def run_slot_job(job_id):
@@ -249,9 +270,9 @@ def _make_slot_worker(slot):
         if job is None or job.status != "running":
             return no_update
         try:
-            result = JOB_HANDLERS[job.job_type](job.params or {})
+            result = JOB_HANDLERS[job.job_type]({**(job.params or {}), "job_id": job_id})
             update_job(job_id, status="done", result_data=result)
-            auto_save, max_cached = get_job_settings()
+            auto_save, max_cached, _ = get_job_settings()
             if auto_save:
                 # Auto-save the fit so results aren't lost if nobody comes back to click "Save
                 # Fit" on the originating page — a failure here shouldn't erase the "done" fit
@@ -281,6 +302,7 @@ for _slot in range(MAX_CONCURRENT_JOBS):
 # --- Per-page "Recent jobs" panel -------------------------------------------------------------
 
 RECENT_JOBS_SHOWN = 4
+CURRENT_JOB_PAGES = {"autofit"}  # pages which only show their latest job
 
 JOB_STATUS_ICONS = {
     "queued": "mdi:clock-outline",
@@ -292,8 +314,8 @@ JOB_STATUS_ICONS = {
 
 
 def queued_jobs_panel(page_id):
-    """Small panel listing this page's own queued/running/finished jobs, with 'Load result' and
-    'Delete' actions for finished ones. Cancellation happens from the jobs drawer (top bar), not here.
+    """Small panel listing this page's own queued/running/finished jobs, with a 'Cancel' action for
+    active ones, and 'Load result' and 'Delete' actions for finished ones.
 
     The job the page itself just queued is loaded into the plot automatically once it finishes
     (see pending-auto-load store below) — the "Add to Queue -> wait -> see the result"
@@ -362,17 +384,34 @@ def _job_timing_text(job):
     return f"Took {_format_duration((updated - created).total_seconds())}"
 
 
+def _fit_type_progress(counts, running):
+    """Labelled progress bar of one fit type, split into acceptable and rejected fits (see count_fits)."""
+    left = counts["total"] - counts["acceptable"] - counts["rejected"]
+    text = f"{counts['acceptable']} acceptable · {counts['rejected']} rejected"
+    return html.Div([
+        dmc.Group([dmc.Text(counts["name"], size="xs", fw=500),
+                   dmc.Text(f"{text} · {left} left" if left else text, size="xs", c="dimmed")],
+                  justify="space-between", gap="xs"),
+        dmc.ProgressRoot([
+            dmc.ProgressSection(value=100 * counts[key] / counts["total"], color=color, animated=running)
+            for key, color in (("acceptable", "green"), ("rejected", "orange"))
+        ], size="md", mt=2),
+    ])
+
+
 def _page_job_card(job, page_id):
     """One card per job: status icon, label, status badge, timing, progress bar and actions.
-    The job model has no numeric progress, so the bar shows phase rather than percentage:
-    striped while queued, animated while running, full once finished. Finished jobs keep the
-    card neutral — only the tick icon is green."""
+    Jobs that run several fits have a progress bar for each fit type. For others, the bar shows
+    phase rather than percentage: striped while queued, animated while running, full once finished.
+    Finished jobs keep the card neutral — only the tick icon is green."""
     is_done = job.status == "done"
     color = STATUS_COLORS.get(job.status, "gray")
     card_color = "gray" if is_done else color
     icon = JOB_STATUS_ICONS.get(job.status, "mdi:help-circle-outline")
 
-    if job.status == "queued":
+    if job.progress:
+        progress = dmc.Stack([_fit_type_progress(counts, job.status == "running") for counts in job.progress], gap=6)
+    elif job.status == "queued":
         progress = dmc.Progress(value=100, color="gray", striped=True, size="xs", radius="xl")
     elif job.status == "running":
         progress = dmc.Progress(value=100, color=color, striped=True, animated=True, size="xs", radius="xl")
@@ -401,6 +440,9 @@ def _page_job_card(job, page_id):
         children.append(dmc.Text(job.message, size="xs", c="dimmed", lineClamp=2))
 
     actions = []
+    if job.status in ("queued", "running"):
+        actions.append(dmc.Button("Cancel", size="xs", variant="light", color="red",
+                                  id={"type": "cancel-job-btn", "page": page_id, "job": job.id}))
     if is_unsaved(job):
         actions.append(dmc.Tooltip(
             dmc.ActionIcon(DashIconify(icon="mdi:content-save-outline", width=16),
@@ -431,18 +473,24 @@ def _page_job_card(job, page_id):
     return dmc.Paper(dmc.Stack(children, gap=6), withBorder=True, radius="md", p="xs", shadow="xs")
 
 
+def _page_jobs(page_id):
+    return list_jobs_for_page(page_id, limit=1 if page_id in CURRENT_JOB_PAGES else RECENT_JOBS_SHOWN)
+
+
 def _render_page_jobs(page_id, jobs=None):
     if jobs is None:
-        jobs = list_jobs_for_page(page_id, limit=RECENT_JOBS_SHOWN)
+        jobs = _page_jobs(page_id)
     if not jobs:
         return []
+    cards = [_page_job_card(job, page_id) for job in jobs]
+    if page_id in CURRENT_JOB_PAGES:
+        return cards
     n_active = sum(1 for job in jobs if job.status in ("queued", "running"))
     header = dmc.Group([
         dmc.Text("Recent jobs", size="sm", fw=600),
         dmc.Badge(f"{n_active} active", size="sm", variant="light",
                   color="blue" if n_active else "gray"),
     ], justify="space-between")
-    cards = [_page_job_card(job, page_id) for job in jobs]
     return dmc.Stack([header, *cards], gap=6, mt="xs")
 
 
@@ -469,7 +517,7 @@ def update_page_jobs_panel(_n_intervals, pending_job_id, current_interval):
             load_request = pending_job_id
             pending_output = None  # consumed — stop watching it
 
-    jobs = list_jobs_for_page(page_id, limit=RECENT_JOBS_SHOWN)
+    jobs = _page_jobs(page_id)
     active = any(job.status in ("queued", "running") for job in jobs)
     interval = PAGE_POLL_ACTIVE_MS if active else POLL_IDLE_MS
     interval_output = interval if interval != current_interval else no_update

@@ -25,6 +25,7 @@ dagcomponentfuncs.DMC_Button = function (props) {
             color: props.color,
             leftSection: leftIcon,
             rightSection: rightIcon,
+            size: props.size,
             radius: props.radius,
             style: {
                 margin: props.margin,

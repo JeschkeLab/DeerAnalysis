@@ -328,16 +328,5 @@ def update_plots_tables(fit_dict):
 
     if not fit_dict or 'data' not in fit_dict:
         return dash.no_update
-    fit = dl.json_loads(fit_dict['data'])
-    gof_fig = plotly_goodness_of_fit(fit)
-    dip_spectrum_fig = plotly_dipolar_spectrum(fit)
-
-    dist_stats_dict = fit_dict['dist_stats']
-    dist_stats_output = {
-        "head": ["Statistic", "Value", "Confidence Interval (95%)"],
-        "body": [
-            [k, f"{v['value']:.3f}", f"[{v['ci'][0]:.3f}, {v['ci'][1]:.3f}]" if v['ci'] else "N/A"]
-            for k, v in dist_stats_dict.items()
-        ]
-    }
-    return gof_fig, dist_stats_output,dip_spectrum_fig
+    gof_fig, _, dist_stats, dip_spectrum_fig = fpc.fit_tab_contents(fit_dict)
+    return gof_fig, dist_stats, dip_spectrum_fig

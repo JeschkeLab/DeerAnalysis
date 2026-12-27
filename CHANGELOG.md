@@ -8,6 +8,10 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 
 ### Added
 
+- AutoFit page, which fits a dataset with non-parametric and Gaussian models and every combination of pathways, and
+  with DeerNet, and compares the fits that describe the data well. Each of them can be expanded to show all its results.
+- Setting for the number of CPU cores used by AutoFit and bootstrapping, on the configuration page. The default is half
+  of the cores.
 - The pathways offered on the fitting pages now depend on the experiment type of the selected datasets.
 - Pathway 5 is selected automatically for 5-pulse DEER, with a warning if it is deselected.
 - Pathway selection for background-only fits.
@@ -29,6 +33,11 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 - The fit detail page failing to open for background-only fits, parametric fits, and fits with a fixed regularisation
   parameter.
 - Automatic fit names not updating on the background page.
+- Missing χ² values and χ² warnings for DeerNet fits.
+- DeerNet fits ignoring the mask of a dataset.
+- The DeerNet page accepting 3-pulse DEER, which DeerNet does not support, and refusing RIDME, which it does.
+- Missing χ² values and fit quality warnings for non-parametric, parametric and background-only fits of datasets
+  without a mask.
 
 ## [2026.1.0b2] - 2026-10-22 (beta)
 
