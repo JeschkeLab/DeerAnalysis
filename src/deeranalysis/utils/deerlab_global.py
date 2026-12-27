@@ -7,7 +7,7 @@ import inspect
 import numpy as np
 import re
 
-from deeranalysis.utils.deerlab_normal import apply_model_overrides
+from deeranalysis.utils.deerlab_normal import apply_model_overrides, compactness_penalty
 from deeranalysis.utils.deerlab_options import add_linked_amplitudes, dataset_pathways, distance_axis, experiment_info, get_experiment_option, link_pathways, model_params_to_dict
 
 
@@ -59,7 +59,7 @@ def build_global_model_data(datasets,*, bgmodel,linked_params,pathways,existing_
     }
 
 def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosity=0,
-                               r=None,pathways=None,model_overrides=None, **kwargs):
+                               r=None,pathways=None,model_overrides=None, compactness=False, **kwargs):
     
     """Parameters
     ----------
@@ -83,6 +83,9 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     pathways: list of ints or list of list of ints
         List specifying which pathways to include in the fit. Can be a list of integers (e.g. [1,2]) to include the same pathways for all datasets, or a list of lists (e.g. [[1,2],[1,3]]) to specify different pathways for each dataset. If None, all pathways will be included.
 
+    compactness: bool
+        Whether to apply a compactness penalty to the distance distribution, which has to be linked. Default is False.
+
     **kwargs:
         Additional keyword arguments to pass to the DeerLab fit function (e.g. regparam, fit_range, etc.).
         """
@@ -101,6 +104,9 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     elif not isinstance(bg_model, dl.Model):
         raise ValueError("Background model should be a string or a dl.Model object.")
     
+
+    if compactness and 'pr' not in linked_params:
+        raise ValueError("Compactness needs a distance distribution that is shared by all datasets. Link P(r) or turn compactness off.")
 
     if pathways is None:
         pathways = [1,2,3,4,5]
@@ -142,6 +148,11 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     if model_overrides:
         apply_model_overrides(global_model, model_overrides)
 
+
+    if compactness:
+        # DeerLab weights several datasets by their noise, so the penalty has to be scaled in the same way
+        scale = np.linalg.norm([1/dl.der_snr(V) for V in Vs]) if Nsignals > 1 else 1
+        kwargs['penalties'] = compactness_penalty(r, scale)
 
     fit = dl.fit(global_model, Vs,**kwargs)
 

@@ -213,7 +213,7 @@ def run_global_fit_job(params):
 
     n_datasets = len(datasets)
     fit = deerlab_global_fitting(datasets, linked_params, bg_model=bg_model, r=r, pathways=pathways,
-                                  model_overrides=model_overrides,
+                                  model_overrides=model_overrides, compactness=fit_options.get("compactness", False),
                                   regparam=fit_options.get("regparam_method", "bic"),
                                   regparamrange=fit_options.get("regparamrange", [1e-8, 1e2]),
                                   **_bootstrap_kwargs(params))

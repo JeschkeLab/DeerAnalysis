@@ -94,6 +94,21 @@ def val_in_us(Param):
 
 
 
+def compactness_penalty(r, scale=1):
+    """Penalty for the compactness of the distance distribution ``P``.
+
+    Parameters
+    ----------
+    r : array_like
+        Distance axis in nm.
+    scale : float, optional
+        Factor for the range of the penalty weight, to match the weight of the data in the fit (default: 1).
+    """
+    penalty = dl.dipolarpenalty(None, r, 'compactness', 'icc')
+    penalty.weight.set(lb=5e-3 * scale, ub=2e-1 * scale)
+    return penalty
+
+
 def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', verbosity=0,
                  remove_crossing=True, bg_model=dl.bg_hom3d, **kwargs):
     """
@@ -263,16 +278,6 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
     if overrides := kwargs.pop('model_overrides', None):
         apply_model_overrides(Vmodel, overrides)
 
-    if compactness:
-        compactness_penalty = dl.dipolarpenalty(model, r, 'compactness', 'icc')
-        compactness_penalty.weight.set(lb=5e-3, ub=2e-1)
-        # compactness_penalty.weight.freeze(0.04)
-
-    else:
-        compactness_penalty = None
-
-
-
     # Cleanup extra args
     extra_args = ['tau1','tau2','tau3','exp_type','model','bg_model','compactness','ROI','verbosity','pulselength','Vmodel','parametrization']
     for arg in extra_args:
@@ -282,7 +287,7 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
     # Core 
     if verbosity > 1:
         print('Starting Fitting')
-    fit = dl.fit(Vmodel, Vexp, penalties=compactness_penalty, 
+    fit = dl.fit(Vmodel, Vexp, penalties=compactness_penalty(r) if compactness else None,
                  noiselvl=noiselvl,
                  verbose=verbosity,
                  **kwargs)
