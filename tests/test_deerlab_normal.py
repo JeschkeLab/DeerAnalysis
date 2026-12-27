@@ -267,7 +267,7 @@ class TestDeerlabFitting4pDEER:
         fit_dict = fit_to_dict(fit)
         assert isinstance(fit_dict, dict)
         assert fit_dict['bg_model'] == 'bg_hom3d'
-        assert fit_dict['fit_type'] == 'non-parametric'
+        assert fit_dict['fit_type'] == 'Non-Parametric'
         assert fit_dict['engine'] == 'DeerLab'
         assert fit_dict['pathways'] == [1]
         assert 'background' in fit_dict and fit_dict['background'] is not None

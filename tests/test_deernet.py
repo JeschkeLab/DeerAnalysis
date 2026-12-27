@@ -89,7 +89,9 @@ class TestDeerNetFitting:
     def test_plot_fit_and_background(self, fit):
         """Test model fit and background traces using a dict-based input."""
 
-        fit_dict = fit_to_dict(fit)
+        # In the form used by the fit detail page
+        fit_dict = {'t': fit.t, 'V': fit.Vexp, 'model': fit.model, 'background': fit.bg,
+                    'r': fit.r, 'P': fit.P, 'PUncert': fit.PUncert}
         fig = plotly_deerlab(fit_dict)
         trace_names = [tr.name for tr in fig.data]
 
