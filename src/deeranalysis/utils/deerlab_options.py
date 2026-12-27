@@ -320,6 +320,7 @@ def plotly_autofit(results=None, selection=()):
         Indices of the fits to plot.
     """
     fig = make_subplots(rows=1, cols=2, subplot_titles=["Time Domain", "Distance Distribution"], horizontal_spacing=0.1)
+    fig.update_layout(showlegend=False)  # the table shows the colours of the fits
     fig.update_xaxes(title_text="Time (µs)", row=1, col=1)
     fig.update_yaxes(title_text="Signal (a.u.)", row=1, col=1)
     fig.update_xaxes(title_text="Distance (nm)", row=1, col=2)
@@ -331,16 +332,16 @@ def plotly_autofit(results=None, selection=()):
                     row=1, col=1)
     for i in selection:
         fit = results["fits"][i]
-        style = {"name": fit["name"], "legendgroup": fit["name"], "mode": "lines"}
+        style = {"name": fit["name"], "mode": "lines"}
         line = {"color": autofit_colour(i), "width": 2}
         fill = "rgba({}, {}, {}, 0.12)".format(*colors.hex_to_rgb(line["color"]))
         lower, upper = np.transpose(fit["ci"])
         fig.add_scatter(x=fit["t"], y=fit["model"], line=line, **style, row=1, col=1)
-        fig.add_scatter(x=fit["t"], y=fit["background"], line={**line, "width": 1, "dash": "dash"}, showlegend=False,
-                        **style, row=1, col=1)
+        fig.add_scatter(x=fit["t"], y=fit["background"], line={**line, "width": 1, "dash": "dash"}, **style,
+                        row=1, col=1)
         fig.add_scatter(x=fit["r"] + fit["r"][::-1], y=[*upper, *lower[::-1]], fill="toself", fillcolor=fill,
-                        line={"width": 0}, showlegend=False, hoverinfo="skip", **style, row=1, col=2)
-        fig.add_scatter(x=fit["r"], y=fit["P_model"], line=line, showlegend=False, **style, row=1, col=2)
+                        line={"width": 0}, hoverinfo="skip", **style, row=1, col=2)
+        fig.add_scatter(x=fit["r"], y=fit["P_model"], line=line, **style, row=1, col=2)
     return fig
 
 
