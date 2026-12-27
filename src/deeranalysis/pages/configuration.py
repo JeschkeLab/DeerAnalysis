@@ -78,7 +78,7 @@ layout = dmc.Container([
                         dmc.Stack([
                             dmc.Group([
                                 dmc.Text("Installed version", size="sm", w=160, c="dimmed"),
-                                dmc.Badge(_current_version, color="blue", variant="light"),
+                                dmc.Badge(_current_version, color="brand", variant="light"),
                             ], gap="xs"),
                             dmc.Group([
                                 dmc.Text("Latest version", size="sm", w=160, c="dimmed"),
@@ -97,11 +97,11 @@ layout = dmc.Container([
                             ], gap="xs"),
                             dmc.Group([
                                 dmc.Text("Python version", size="sm", w=160, c="dimmed"),
-                                dmc.Badge(_current_python_version, color="blue", variant="light"),
+                                dmc.Badge(_current_python_version, color="brand", variant="light"),
                             ], gap="xs"),
                             dmc.Group([
                                 dmc.Text("DeerLab version", size="sm", w=160, c="dimmed"),
-                                dmc.Badge(_current_deerlab_version, color="blue", variant="light"),
+                                dmc.Badge(_current_deerlab_version, color="brand", variant="light"),
                             ], gap="xs"),
                         ], gap="sm"),
                     ]),
@@ -202,7 +202,7 @@ layout = dmc.Container([
                             ),
                             dmc.Button(
                                 id='db-reset-btn',
-                                color='red',
+                                color='danger',
                                 variant='outline',
                                 leftSection=DashIconify(icon="mdi:database-remove", width=20),
                                 children="Reset Database",
@@ -216,7 +216,7 @@ layout = dmc.Container([
                                     html.P("Are you sure you want to reset the database? This will delete all stored datasets, fits, and results. This action cannot be undone."),
                                     dmc.Group([
                                         dmc.Button("Cancel", id="db-reset-cancel-btn", color="gray", variant="outline"),
-                                        dmc.Button("Confirm Reset", id="db-reset-confirm-btn", color="red")
+                                        dmc.Button("Confirm Reset", id="db-reset-confirm-btn", color="danger")
                                     ], justify="flex-end", mt="md")
                                 ]
                             )
@@ -430,7 +430,7 @@ layout = dmc.Container([
             "Save Configuration",
             id="config-save-btn",
             leftSection=DashIconify(icon="mdi:content-save", width=20),
-            color="blue",
+            color="brand",
         ),
         dmc.Button(
             "Reset to Defaults",
@@ -453,7 +453,7 @@ layout = dmc.Container([
             html.P("Are you sure you want to reset all settings to their default values? Your logs API login, datasets and fits are kept. This action cannot be undone."),
             dmc.Group([
                 dmc.Button("Cancel", id="config-reset-cancel-btn", color="gray", variant="outline"),
-                dmc.Button("Confirm Reset", id="config-reset-confirm-btn", color="red")
+                dmc.Button("Confirm Reset", id="config-reset-confirm-btn", color="danger")
             ], justify="flex-end", mt="md")
         ]
     ),
@@ -519,10 +519,10 @@ def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs
                 axes[i["fit"]][i["field"]] = value or axes[i["fit"]][i["field"]]
             save_fit_settings(axes, bool(link_pathways))
             prune_unsaved_jobs(max_cached)
-            return "show", "Success", "Configuration saved successfully", "green", color_scheme, scale, theme
+            return "show", "Success", "Configuration saved successfully", "success", color_scheme, scale, theme
         except Exception as e:
-            return "show", "Error", f"Failed to save configuration: {str(e)}", "red", dash.no_update, dash.no_update, dash.no_update
-    return "hide", "", "", "blue", dash.no_update, dash.no_update, dash.no_update
+            return "show", "Error", f"Failed to save configuration: {str(e)}", "danger", dash.no_update, dash.no_update, dash.no_update
+    return "hide", "", "", "brand", dash.no_update, dash.no_update, dash.no_update
 
 
 @callback(
@@ -607,7 +607,7 @@ def download_deernet_models(n_clicks):
     from deeranalysis.components.setup_modal_desktop import download_deernet_models
     if n_clicks:
         download_deernet_models()
-        return DashIconify(icon="tabler:check", color="green"), "filled", False
+        return DashIconify(icon="tabler:check", color="var(--mantine-color-success-text)"), "filled", False
     return dash.no_update
 
 
@@ -641,7 +641,7 @@ def confirm_reset(n_clicks):
     if not n_clicks:
         return [dash.no_update] * 9
     reset_settings()
-    return False, n_clicks, "show", "Success", "Settings reset to their defaults", "green", *get_appearance_settings()
+    return False, n_clicks, "show", "Success", "Settings reset to their defaults", "success", *get_appearance_settings()
 
 
 @callback(
@@ -666,11 +666,11 @@ def _update_version_badges(data):
     if not data:
         return "Checking...", "gray", "", "gray", {"display": "none"}
     if data.get("error"):
-        return "Unavailable", "red", "Check failed", "red", {"display": "inline-flex"}
+        return "Unavailable", "danger", "Check failed", "danger", {"display": "inline-flex"}
     latest = data.get("latest_version", "unknown")
     if data.get("update_available"):
-        return latest, "green", "Update available", "green", {"display": "inline-flex"}
-    return latest, "blue", "Up to date", "teal", {"display": "inline-flex"}
+        return latest, "success", "Update available", "success", {"display": "inline-flex"}
+    return latest, "brand", "Up to date", "success", {"display": "inline-flex"}
 
 
 @callback(

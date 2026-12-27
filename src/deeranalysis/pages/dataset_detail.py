@@ -21,6 +21,7 @@ from deeranalysis.utils.deerlab_options import experiment_type_options
 from deeranalysis.utils.deerlab_fitwarnings import warnings_from_dict, count_by_level
 
 from deeranalysis.components.data_viewer import plot_upload,data_viewer_layout
+from deeranalysis.components.dmc_theme import PLOT_GREY, STYLES
 dash.register_page(__name__, path_template="/dataset/<dataset_id>")
 page_id = "dataset-detail"
 # ---------------------------------------------------------------------------
@@ -40,7 +41,7 @@ fits_columnDefs = [
         "cellRendererParams": {
             "leftIcon": "mdi:open-in-new",
             "rightIcon": "mdi:download-outline",
-            "color": "blue",
+            "color": "brand",
             "size": "sm",
             "radius": "sm",
         },
@@ -117,7 +118,7 @@ def layout(dataset_id=None):
                 html.P("Are you sure you want to delete this dataset and all associated fits? This action cannot be undone."),
                 dmc.Group([
                     dmc.Button("Cancel", id="dd-cancel-delete-btn"),
-                    dmc.Button("Delete", id="dd-confirm-delete-btn", color="red"),
+                    dmc.Button("Delete", id="dd-confirm-delete-btn", color="danger"),
                 ], justify="flex-end", mt="md"),
             ],
             centered=True,
@@ -140,13 +141,13 @@ def layout(dataset_id=None):
             dmc.Button(
                 "Download",
                 id="dd-download-btn",
-                color="blue",
+                color="brand",
                 leftSection=DashIconify(icon="mdi:download", width=18),
             ),
             dmc.ActionIcon(
                 DashIconify(icon="mdi:trash", width=18),
                 variant="outline",
-                color="red",
+                color="danger",
                 id="dd-delete-btn",
             ),
         ], mb="md", align="center"),
@@ -198,7 +199,6 @@ def layout(dataset_id=None):
                                 readOnly=True,
                                 variant="default",
                                 valueFormat = "YYYY-MM-DD HH:mm:ss",
-                                # styles={"input": {"backgroundColor": "#fff", "color": "#212529", "opacity": 1, "cursor": "default"}},
                             ),
                             span=6,
                         ),
@@ -226,7 +226,7 @@ def layout(dataset_id=None):
                          dmc.Space(h=10),  
                          delays_children],
                         id="delays-content",
-                        style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
+                        style=STYLES["metadata"],
                     ),
                 ], p="md", mb="md", withBorder=True, radius="md"),
 
@@ -244,7 +244,7 @@ def layout(dataset_id=None):
                     html.Div(
                         metadata_children,
                         id="metadata-content",
-                        style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
+                        style=STYLES["metadata"],
                     ),
                 ], p="md", mb="md", withBorder=True, radius="md"),
 
@@ -276,7 +276,7 @@ def layout(dataset_id=None):
 
             ], md=6),
         ]),
-    ], style={"padding": "20px"})
+    ], style=STYLES["page"])
 
 
 # ---------------------------------------------------------------------------
@@ -297,8 +297,8 @@ def _error_page(message: str):
             ),
             dmc.Title("Dataset Not Found", order=2),
         ], mb="md"),
-        dmc.Alert(message, color="red", title="Error"),
-    ], style={"padding": "20px"})
+        dmc.Alert(message, color="danger", title="Error"),
+    ], style=STYLES["page"])
 
 
 def _build_fits_rows(dataset):
@@ -355,13 +355,13 @@ def _build_signal_figure(dataset, tmin=0, masked_indices=None):
             fig.add_trace(go.Scatter(
                 x=t[masked], y=V.real[masked],
                 mode="markers", name="Masked (Real)",
-                marker=dict(size=8, color="rgba(180,180,180,0.4)"),
+                marker=dict(size=8, color=PLOT_GREY, opacity=0.4),
                 hovertemplate="<b>Masked (Real)</b><br>t=%{x:.3f}<br>V=%{y:.4f}<extra></extra>",
             ))
             fig.add_trace(go.Scatter(
                 x=t[masked], y=V.imag[masked],
                 mode="markers", name="Masked (Imag)",
-                marker=dict(size=8, color="rgba(180,180,180,0.4)"),
+                marker=dict(size=8, color=PLOT_GREY, opacity=0.4),
                 hovertemplate="<b>Masked (Imag)</b><br>t=%{x:.3f}<br>V=%{y:.4f}<extra></extra>",
             ))
         fig.update_layout(
@@ -421,14 +421,14 @@ def delete_dataset(n_clicks,dataset_id):
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found in the database.", "red", "Delete Error")
+            return _alert("Dataset not found in the database.", "danger", "Delete Error")
 
         session.delete(dataset)
         session.commit()
         session.close()
         return dcc.Location(pathname="/", id="dd-redirect-home"), False
     except Exception as exc:
-        return _alert(f"Error deleting dataset: {exc}", "red", "Delete Error"), False
+        return _alert(f"Error deleting dataset: {exc}", "danger", "Delete Error"), False
     
 
 @callback(
@@ -486,7 +486,7 @@ def save_basic_info(n_clicks, dataset_id, name, project, sample, exp,measured_at
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found in the database.", "red", "Save Error")
+            return _alert("Dataset not found in the database.", "danger", "Save Error")
 
         dataset.name    = name    or dataset.name
         dataset.project = project or ""
@@ -498,9 +498,9 @@ def save_basic_info(n_clicks, dataset_id, name, project, sample, exp,measured_at
         check_delays(dataset)
         session.commit()
         session.close()
-        return _alert("Basic information saved successfully.", "green", "Saved")
+        return _alert("Basic information saved successfully.", "success", "Saved")
     except Exception as exc:
-        return _alert(f"Error saving basic information: {exc}", "red", "Save Error")
+        return _alert(f"Error saving basic information: {exc}", "danger", "Save Error")
     
 
 @callback(
@@ -539,7 +539,7 @@ def save_delays(n_clicks,dataset_id,rowData,tmin):
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found in the database.", "red", "Save Error")
+            return _alert("Dataset not found in the database.", "danger", "Save Error")
         new_delays = {row["parameter"]: row["value"] for row in rowData}
         dataset.delays = new_delays
         t = np.array(dataset.t)
@@ -553,9 +553,9 @@ def save_delays(n_clicks,dataset_id,rowData,tmin):
         
         session.commit()
         session.close()
-        return _alert("Delays saved successfully.", "green", "Saved")#,0
+        return _alert("Delays saved successfully.", "success", "Saved")#,0
     except Exception as exc:
-        return _alert(f"Error saving delays: {exc}", "red", "Save Error")#,dash.no_update
+        return _alert(f"Error saving delays: {exc}", "danger", "Save Error")#,dash.no_update
 
 @callback(
     Output({"type": "metadata-value-modal",'page': page_id}, "opened", allow_duplicate=True),
@@ -638,7 +638,7 @@ def dd_save_mask(_, store, dataset_id):
         dataset = session.query(Dataset).filter_by(id=dataset_id).first()
         if dataset is None:
             session.close()
-            return _alert("Dataset not found.", "red", "Save Error")
+            return _alert("Dataset not found.", "danger", "Save Error")
 
         n = len(dataset.t)
         mask = [True] * n
@@ -649,6 +649,6 @@ def dd_save_mask(_, store, dataset_id):
         session.commit()
         session.close()
         masked_count = sum(1 for v in mask if not v)
-        return _alert(f"Mask saved — {masked_count} point(s) masked.", "green", "Saved")
+        return _alert(f"Mask saved — {masked_count} point(s) masked.", "success", "Saved")
     except Exception as exc:
-        return _alert(f"Error saving mask: {exc}", "red", "Save Error")
+        return _alert(f"Error saving mask: {exc}", "danger", "Save Error")

@@ -35,7 +35,7 @@ def paper_card(title: str, authors: list, journal, year, doi, image=None):
         children=[
             dmc.CardSection(
                 dmc.Text(title, size="md", fw=700, p="md", lh=1.4),
-                style={"backgroundColor": "var(--mantine-color-blue-light)"},
+                style={"backgroundColor": "var(--mantine-color-brand-light)"},
                 withBorder=True,
             ),
             dmc.Stack(

@@ -42,10 +42,10 @@ PAGE_ROUTES = {
 
 STATUS_COLORS = {
     'queued': 'gray',
-    'running': 'blue',
-    'done': 'green',
-    'error': 'red',
-    'cancelled': 'orange',
+    'running': 'brand',
+    'done': 'success',
+    'error': 'danger',
+    'cancelled': 'gray',
 }
 
 
@@ -62,7 +62,7 @@ def jobs_drawer_button():
         label="0",
         size=16,
         disabled=True,
-        color="blue",
+        color="brand",
     )
 
 
@@ -103,14 +103,14 @@ def _job_row(job, slot_assignments):
     if job.status == 'running':
         children.append(dmc.Progress(value=100, animated=True, striped=True, size="sm", mt=4))
     if job.status == 'error' and job.error:
-        children.append(dmc.Text(job.error, size="xs", c="red", mt=4))
+        children.append(dmc.Text(job.error, size="xs", c="danger", mt=4))
 
     actions = []
     if job.status == 'running':
         slot = next((s for s, jid in slot_assignments.items() if jid == job.id), None)
         if slot is not None:
             actions.append(dmc.Button("Cancel", id=f"cancel-slot-btn-{slot}",
-                                       color="red", variant="light", size="xs"))
+                                       color="danger", variant="light", size="xs"))
     elif job.status == 'queued':
         actions.append(dmc.Text("Waiting for a free slot…", size="xs", c="dimmed"))
     href = PAGE_ROUTES.get(job.page)
@@ -343,7 +343,7 @@ def queued_jobs_panel(page_id):
                 dmc.Group([
                     dmc.Button("Cancel", variant="default", size="xs",
                                id={"type": "delete-job-cancel", "page": page_id}),
-                    dmc.Button("Delete", color="red", size="xs",
+                    dmc.Button("Delete", color="danger", size="xs",
                                leftSection=DashIconify(icon="mdi:trash-can-outline", width=14),
                                id={"type": "delete-job-confirm", "page": page_id}),
                 ], justify="flex-end", mt="md", gap="xs"),
@@ -394,7 +394,7 @@ def _fit_type_progress(counts, running):
                   justify="space-between", gap="xs"),
         dmc.ProgressRoot([
             dmc.ProgressSection(value=100 * counts[key] / counts["total"], color=color, animated=running)
-            for key, color in (("acceptable", "green"), ("rejected", "orange"))
+            for key, color in (("acceptable", "success"), ("rejected", "warning"))
         ], size="md", mt=2),
     ])
 
@@ -435,25 +435,25 @@ def _page_job_card(job, page_id):
 
     children = [title_row, progress]
     if job.status == "error" and job.error:
-        children.append(dmc.Text(job.error, size="xs", c="red", lineClamp=2))
+        children.append(dmc.Text(job.error, size="xs", c="danger", lineClamp=2))
     elif job.message:
         children.append(dmc.Text(job.message, size="xs", c="dimmed", lineClamp=2))
 
     actions = []
     if job.status in ("queued", "running"):
-        actions.append(dmc.Button("Cancel", size="xs", variant="light", color="red",
+        actions.append(dmc.Button("Cancel", size="xs", variant="light", color="danger",
                                   id={"type": "cancel-job-btn", "page": page_id, "job": job.id}))
     if is_unsaved(job):
         actions.append(dmc.Tooltip(
             dmc.ActionIcon(DashIconify(icon="mdi:content-save-outline", width=16),
-                           variant="subtle", color="blue", size="md",
+                           variant="subtle", color="brand", size="md",
                            id={"type": "save-job-btn", "page": page_id, "job": job.id}),
             label="Save fit", withArrow=True,
         ))
     elif is_done:
         actions.append(dmc.Tooltip(
             dmc.ThemeIcon(DashIconify(icon="mdi:content-save-check-outline", width=16),
-                          variant="transparent", color="green", size="md"),
+                          variant="transparent", color="success", size="md"),
             label="Fit saved", withArrow=True,
         ))
     if is_done:
@@ -463,7 +463,7 @@ def _page_job_card(job, page_id):
     if job.status not in ("queued", "running"):
         actions.append(dmc.Tooltip(
             dmc.ActionIcon(DashIconify(icon="mdi:trash-can-outline", width=16),
-                           variant="subtle", color="red", size="md",
+                           variant="subtle", color="danger", size="md",
                            id={"type": "delete-job-btn", "page": page_id, "job": job.id}),
             label="Delete job", withArrow=True,
         ))
@@ -489,7 +489,7 @@ def _render_page_jobs(page_id, jobs=None):
     header = dmc.Group([
         dmc.Text("Recent jobs", size="sm", fw=600),
         dmc.Badge(f"{n_active} active", size="sm", variant="light",
-                  color="blue" if n_active else "gray"),
+                  color="brand" if n_active else "gray"),
     ], justify="space-between")
     return dmc.Stack([header, *cards], gap=6, mt="xs")
 

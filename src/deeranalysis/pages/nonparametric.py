@@ -21,6 +21,7 @@ from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_t
 
 import deeranalysis.components.fit_page_components as fpc
 from deeranalysis.components.jobs_drawer import queued_jobs_panel
+from deeranalysis.components.dmc_theme import STYLES
 
 dash.register_page(__name__)
 page_id='non-parametric'
@@ -38,10 +39,10 @@ layout = html.Div([
             create_model_edit_modal(page_id=page_id),
             list_of_warnings_modal(page_id=page_id),
             html.Div([
-                dmc.Select(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", style={'flex': '1 1 0'}),
+                dmc.Select(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", style=STYLES["input_row_item"]),
                 dmc.ActionIcon(DashIconify(icon='material-symbols:search', width=20),
-                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style={'marginTop': '25px'})
-            ], style={'display': 'flex', 'flexDirection': 'row', 'alignItems': 'flex-end', 'gap': '8px'}),
+                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
+            ], style=STYLES["input_row"]),
             dmc.Space(h=10),     
             dmc.Select(
                 label='Background Model',
@@ -59,7 +60,7 @@ layout = html.Div([
             dmc.Space(h=10),
             fpc.distance_slider(page_id),
             dmc.Space(h=10),
-            dmc.Button("Edit Dipolar Model", id={'type': 'open-model-edit-btn', 'page': page_id}, color="blue", variant='outline', className="mb-2 ms-1", leftSection=DashIconify(icon='material-symbols:edit', width=20)),
+            dmc.Button("Edit Dipolar Model", id={'type': 'open-model-edit-btn', 'page': page_id}, color="brand", variant='outline', className="mb-2 ms-1", leftSection=DashIconify(icon='material-symbols:edit', width=20)),
             
             dmc.Space(h=10),
             dmc.Group([
@@ -89,7 +90,7 @@ layout = html.Div([
                     fpc.L_curve_tab(page_id),
                     fpc.dipolar_spectrum_tab(page_id)
                 )
-                ], style={'display': 'flex', 'flexDirection': 'column', 'height': 'calc(100vh - 160px)', 'gap': '12px'})
+                ], style=STYLES["results_column"])
                     
         ], width=9)
     ]),
@@ -183,7 +184,7 @@ def open_model_edit_modal(n_clicks, dataset_id, bg_model_name, pathways, distanc
 def queue_fit(n_clicks, dataset_id, bg_model_option, compactness, distance_axis, pathways_options,
               adv_options, model_params, bootstrap_enabled, bootstrap_samples, fit_name):
     if not dataset_id:
-        fpc.notify('No Dataset', 'Please select a dataset first.', 'mdi:alert-circle-outline', 'yellow')
+        fpc.notify('No Dataset', 'Please select a dataset first.', 'mdi:alert-circle-outline', 'warning')
         return dash.no_update, dash.no_update
 
     session = get_session()
@@ -204,7 +205,7 @@ def queue_fit(n_clicks, dataset_id, bg_model_option, compactness, distance_axis,
         'bootstrap_samples': bootstrap_samples,
     }
     job_id = create_job(job_type='non-parametric_fit', page=page_id, label=label, params=params)
-    fpc.notify('Fit Queued', f'Queued non-parametric fit for {label}.', 'mdi:clock-outline', 'blue')
+    fpc.notify('Fit Queued', f'Queued non-parametric fit for {label}.', 'mdi:clock-outline', 'brand')
     return dash.no_update, job_id
 
 
@@ -311,7 +312,7 @@ def save_fit(n_clicks, dataset_id,dataset_store,fit_name):
     session.commit()
     session.close()
     
-    return dbc.Alert("Fit saved successfully!", color="success", duration=4000)
+    return dmc.Alert("Fit saved successfully!", color="success", duration=4000)
 
 # @callback(
 #     Output({"type": "fit-dl-modal",'page': page_id}, "opened"),

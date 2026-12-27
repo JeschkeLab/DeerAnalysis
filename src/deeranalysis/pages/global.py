@@ -21,6 +21,7 @@ from deeranalysis.utils.deerlab_options import background_models, fit_to_dict,na
 from deeranalysis.utils.deerlab_global import deerlab_global_fitting, extract_global_P, build_global_model_data
 from deeranalysis.components.warnings import list_of_warnings_modal
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
+from deeranalysis.components.dmc_theme import STYLES
 
 dash.register_page(__name__)
 
@@ -28,7 +29,7 @@ default_fit_results_code = """Fit Resuls will be displayed here after running th
 
 page_id='global'
 
-startup_message = dmc.Alert("Only a basic global fitting is implemented for full customisability please use the scripted version of DeerLab.", title="Note!", color="blue",withCloseButton=True)
+startup_message = dmc.Alert("Only a basic global fitting is implemented for full customisability please use the scripted version of DeerLab.", title="Note!", color="brand",withCloseButton=True)
 
 # Overwrite the default background models permittable
 background_models = [
@@ -56,8 +57,8 @@ layout = html.Div([
             html.Div([
                 dmc.Group([dmc.MultiSelect(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", description="Between 2 and 5 dataset should selected.")],style={'flex': '1 1 0',"flexGrow":1}),
                 dmc.ActionIcon(DashIconify(icon='material-symbols:search', width=20),
-                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style={'marginTop': '25px'})
-            ], style={'display': 'flex', 'flexDirection': 'row', 'alignItems': 'flex-end', 'gap': '8px'}),            
+                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
+            ], style=STYLES["input_row"]),
             dmc.Space(h=10),     
             dmc.Select(
                 label='Background Model',
@@ -94,7 +95,7 @@ layout = html.Div([
             dmc.Space(h=10),
             fpc.adv_fit_options_regularisation(page_id),            
             dmc.Space(h=10),
-            dmc.Button("Edit Dipolar Model", id={'type': 'open-model-edit-btn', 'page': page_id}, color="blue", variant='outline', className="mb-2 ms-1", leftSection=DashIconify(icon='material-symbols:edit', width=20)),
+            dmc.Button("Edit Dipolar Model", id={'type': 'open-model-edit-btn', 'page': page_id}, color="brand", variant='outline', className="mb-2 ms-1", leftSection=DashIconify(icon='material-symbols:edit', width=20)),
             dmc.Space(h=10),
             fpc.fit_save_download_buttons(page_id),
 
@@ -113,7 +114,7 @@ layout = html.Div([
                     fpcg.l_curve_pagination(page_id),
                     fpcg.dipolar_spectrum_tab_pagination(page_id),
                 ),
-                ], style={'display': 'flex', 'flexDirection': 'column', 'height': 'calc(100vh - 160px)', 'gap': '12px'})
+                ], style=STYLES["results_column"])
         ], width=9) # dbc.col
     ]),
     
@@ -256,7 +257,7 @@ def update_fit_options(bg_model_option,compactness,distance_axis,pathways_option
 )
 def queue_fit(n_clicks, dataset_ids, fit_options, model_overrides, bootstrap_enabled, bootstrap_samples, fit_name):
     if not dataset_ids:
-        fpc.notify('No Datasets', 'Please select between 2 and 5 datasets first.', 'mdi:alert-circle-outline', 'yellow')
+        fpc.notify('No Datasets', 'Please select between 2 and 5 datasets first.', 'mdi:alert-circle-outline', 'warning')
         return dash.no_update, dash.no_update
 
     session = get_session()
@@ -276,7 +277,7 @@ def queue_fit(n_clicks, dataset_ids, fit_options, model_overrides, bootstrap_ena
         'bootstrap_samples': bootstrap_samples,
     }
     job_id = create_job(job_type='global_fit', page=page_id, label=label, params=params)
-    fpc.notify('Fit Queued', f'Queued global fit for {label}.', 'mdi:clock-outline', 'blue')
+    fpc.notify('Fit Queued', f'Queued global fit for {label}.', 'mdi:clock-outline', 'brand')
     return dash.no_update, job_id
 
 
@@ -423,7 +424,7 @@ def save_fit(n_clicks, dataset_ids,dataset_store,fit_name):
     session.commit()
     session.close()
 
-    return dbc.Alert("Fit saved successfully!", color="success", duration=4000)
+    return dmc.Alert("Fit saved successfully!", color="success", duration=4000)
 
 @callback(
     Output({"type": "fit-dl-modal-not",'page': page_id}, "opened"),

@@ -193,7 +193,7 @@ def create_fit_download_modal(page_id="fit-download-modal"):
                             DashIconify(icon="mdi:information-outline",width=20,height=20,),
                             id={"type": "fit-dl-info-btn", "page": page_id},
                             variant="subtle",
-                            color="blue",
+                            color="brand",
                             # title="Format information",
                             mt=2,
                             p=0,
@@ -350,7 +350,7 @@ def _download_dataset(n_clicks, dataset_id, fmt, filename):
             traceback.print_exc()
             alert = dmc.Alert(
                 f"Bruker export failed: {str(e)}",
-                color="red",
+                color="danger",
                 variant="filled",
             )
             return dash.no_update, True, alert
@@ -364,7 +364,7 @@ def _download_dataset(n_clicks, dataset_id, fmt, filename):
             traceback.print_tb(e.__traceback__)
             alert = dmc.Alert(
                 f"HDF5 export failed: {str(e)}",
-                color="red",
+                color="danger",
                 variant="filled",
             )
             return dash.no_update, True, alert
@@ -376,7 +376,7 @@ def _download_dataset(n_clicks, dataset_id, fmt, filename):
         except Exception as e:
             alert = dmc.Alert(
                 f"MATLAB export failed: {str(e)}",
-                color="red",
+                color="danger",
                 variant="filled",
             )
             return dash.no_update, True, alert
@@ -389,7 +389,7 @@ def _download_dataset(n_clicks, dataset_id, fmt, filename):
             traceback.print_tb(e.__traceback__)
             alert = dmc.Alert(
                 f"CSV export failed: {str(e)}",
-                color="red",
+                color="danger",
                 variant="filled",
             )
             return dash.no_update, True, alert
@@ -430,7 +430,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
         except Exception as e:
             alert = dmc.Alert(
                 f"Failed to parse fit data: {str(e)}",
-                color="red",
+                color="danger",
                 variant="filled",
             )
             return dash.no_update, True, alert
@@ -438,7 +438,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
         if isinstance(fitResult.t,list) and fmt != "dl-hdf5":
             alert = dmc.Alert(
                 f"Global fits can only be exported in the DeerLab HDF5 format, here. Otherwise, please save the fits and export each independently from the fits page.",
-                color="red",
+                color="danger",
                 variant="filled",
             )
             return dash.no_update, True, alert
@@ -453,7 +453,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
                 print(traceback.format_exc())
                 alert = dmc.Alert(
                     f"DeerLab HDF5 export failed: {str(e)}",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert
@@ -465,7 +465,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
             except Exception as e:
                 alert = dmc.Alert(
                     f"MATLAB export failed: {str(e)}",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert
@@ -480,7 +480,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
                 traceback.print_tb(e.__traceback__)
                 alert = dmc.Alert(
                     f"CSV export failed: {str(e)}",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert
@@ -497,7 +497,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
             if fit_entry.data is None:
                 alert = dmc.Alert(
                     "No data available for this fit result. Cannot export to DeerLab HDF5 format.",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert
@@ -509,7 +509,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
             except Exception as e:
                 alert = dmc.Alert(
                     f"Failed to parse fit data for DeerLab HDF5 export: {str(e)}",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert
@@ -519,7 +519,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
             except Exception as e:
                 alert = dmc.Alert(
                     f"DeerLab HDF5 export failed: {str(e)}",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert
@@ -532,7 +532,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
             except Exception as e:
                 alert = dmc.Alert(
                     f"MATLAB export failed: {str(e)}",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert
@@ -547,7 +547,7 @@ def _download_fit(n_clicks, fit_id, fmt, filename):
                 traceback.print_tb(e.__traceback__)
                 alert = dmc.Alert(
                     f"CSV export failed: {str(e)}",
-                    color="red",
+                    color="danger",
                     variant="filled",
                 )
                 return dash.no_update, True, alert

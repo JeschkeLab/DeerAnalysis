@@ -8,6 +8,7 @@ from deeranalysis.utils.deerlab_options import experiment_type_options
 import deeranalysis.components.dataset_form  # registers shared MATCH callbacks
 import dash_ag_grid as dag
 import json
+from deeranalysis.components.dmc_theme import STYLES
 
 page_id = 'logs-import'
 prefix = 'logs-import-'
@@ -66,7 +67,7 @@ def create_logs_import_modal(id="logs-import-modal", title="Import from LOGs"):
                                     dmc.AccordionPanel(
                                         children=html.Div(
                                             id={'type': "metadata-content", 'page': page_id},
-                                            style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
+                                            style=STYLES["metadata"],
                                         )
                                     ),
                                 ],
@@ -77,7 +78,7 @@ def create_logs_import_modal(id="logs-import-modal", title="Import from LOGs"):
                 ], span=4),
                 dmc.GridCol([
                     data_viewer_layout(page_id=page_id, correct_phase=True, masking_enabled=True),
-                    dmc.Button("Add Dataset", id={'type': 'save-dataset-btn', 'page': page_id}, color="blue", mb="md"),
+                    dmc.Button("Add Dataset", id={'type': 'save-dataset-btn', 'page': page_id}, color="brand", mb="md"),
                 ], span=8),
             ]),
         ],

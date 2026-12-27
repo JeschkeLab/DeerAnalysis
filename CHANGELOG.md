@@ -20,6 +20,7 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 
 ### Changed
 
+- The app now has a light orange colour scheme.
 - Background-only fits now use the pathways and refocusing times of the experiment. Previously, they always used a
   single pathway refocusing at time zero ([#44]).
 - Pathways 2 and 3 of 4-pulse and 5-pulse DEER, RIDME and DQC now have the same amplitude when both are selected, as they
@@ -36,8 +37,8 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 - Saved parameter edits being ignored when reopening the model edit window on the background page.
 - Parameter edits from one background-only fit carrying over into later fits.
 - Fits with frozen parameters failing when checked for warnings.
-- The fit detail page failing to open for background-only fits, parametric fits, and fits with a fixed regularisation
-  parameter.
+- The fit detail page failing to open for background-only fits, parametric fits, fits with a fixed regularisation
+  parameter, and fits from versions without fit warnings.
 - Automatic fit names not updating on the background page.
 - The "Reset to Defaults" button on the configuration page doing nothing.
 - Missing χ² values and χ² warnings for DeerNet fits.

@@ -8,6 +8,7 @@ import numpy as np
 import xarray as xr
 
 from deeranalysis.utils.database import get_link_pathways
+from deeranalysis.components.dmc_theme import PLOT_GREY, colour_scheme_dark, colour_scheme_light
 
 
 def distance_axis(r_min, r_max, mode="step", step=0.025, points=100):
@@ -143,10 +144,6 @@ parametric_models = [
         {'label': 'Gaussian Worm Chain', 'value': 'dd_wormcgauss'},
         {'label': 'Random Coil', 'value': 'dd_randcoil'}
 ]
-colour_scheme_dark = ['#7C37DB','#DB7C17','#166122','#1785DB','#DB1766']
-colour_scheme_light = ['#A787D6',"#EDA659",'#67B875','#6BB5E8','#E867A8']
-
-
 
 def resolve_plot_template(color_scheme=None, plot_theme=None):
     """
@@ -187,13 +184,12 @@ def plotly_goodness_of_fit(results=None, index=None, legend_pos = 'right'):
     residuals = results.residuals[idx] if isinstance(results.residuals, list) else results.residuals
     noiselvl  = results.noiselvl[idx]  if isinstance(results.noiselvl, (list,np.ndarray))  else results.noiselvl
 
-    data_color =  colour_scheme_light[0] #"#3409b6"  # Default plotly blue
-    grey_color = "#ACACAC"  # Grey for confidence intervals
+    data_color =  colour_scheme_light[0]
 
     # Plot 1: Residuals with noise level and mean
     fig.add_trace(go.Scatter(x=t, y=residuals, mode='markers', name='Residuals', line={'color':data_color}), row=1, col=1)
-    fig.add_trace(go.Scatter(x=t, y=2*noiselvl*np.ones_like(t), mode='lines', name='2σ', line=dict(dash='dash',color=grey_color),showlegend=False), row=1, col=1)
-    fig.add_trace(go.Scatter(x=t, y=-2*noiselvl*np.ones_like(t),fill='tonexty', mode='lines', name='±2σ', line=dict(color=grey_color)), row=1, col=1)
+    fig.add_trace(go.Scatter(x=t, y=2*noiselvl*np.ones_like(t), mode='lines', name='2σ', line=dict(dash='dash',color=PLOT_GREY),showlegend=False), row=1, col=1)
+    fig.add_trace(go.Scatter(x=t, y=-2*noiselvl*np.ones_like(t),fill='tonexty', mode='lines', name='±2σ', line=dict(color=PLOT_GREY)), row=1, col=1)
     # fig.add_trace(go.Scatter(x=results.dataset.t, y=np.mean(results.residuals)*np.ones_like(results.dataset.t), mode='lines', name='Mean', line=dict(dash='dot')), row=1, col=1)
     fig.update_xaxes(title_text="Time (µs)", row=1, col=1)
 
@@ -220,8 +216,8 @@ def plotly_goodness_of_fit(results=None, index=None, legend_pos = 'right'):
     lags = lags[lags>-0.5]
     fig.add_trace(go.Scatter(x=lags, y=acorr, mode='lines', name='Residuals', line={'color':data_color}), row=1, col=3)
     threshold = 1.96/np.sqrt(len(residuals))
-    fig.add_trace(go.Scatter(x=lags, y=threshold*np.ones_like(lags), fill=None, mode='lines', line=dict(color=grey_color),showlegend=False), row=1, col=3)
-    fig.add_trace(go.Scatter(x=lags, y=-threshold*np.ones_like(lags), fill='tonexty', mode='lines', name='White Noise Confidence Region', line=dict(color=grey_color)), row=1, col=3,)
+    fig.add_trace(go.Scatter(x=lags, y=threshold*np.ones_like(lags), fill=None, mode='lines', line=dict(color=PLOT_GREY),showlegend=False), row=1, col=3)
+    fig.add_trace(go.Scatter(x=lags, y=-threshold*np.ones_like(lags), fill='tonexty', mode='lines', name='White Noise Confidence Region', line=dict(color=PLOT_GREY)), row=1, col=3,)
 
     # Set lower x lim
     fig.update_xaxes(range=[-0.5, maxLag],title_text="Lags", row=1, col=3)

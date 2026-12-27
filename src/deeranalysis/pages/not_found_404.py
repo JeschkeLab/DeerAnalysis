@@ -18,12 +18,12 @@ layout = dmc.Center(
             dmc.Title(
                 "404",
                 order=1,
-                style={"fontSize": "6rem", "color": "#c0392b", "lineHeight": 1},
+                c="danger",
+                style={"fontSize": "6rem", "lineHeight": 1},
             ),
             dmc.Title(
                 "Page Not Found",
                 order=2,
-                c="dark",
             ),
             dmc.Text(
                 "The page you are looking for does not exist, is yet to be implemented or has been moved.",
@@ -35,7 +35,6 @@ layout = dmc.Center(
             dmc.Anchor(
                 dmc.Button(
                     "Go to Home",
-                    color="dark",
                     size="md",
                     radius="md",
                     mt="md",

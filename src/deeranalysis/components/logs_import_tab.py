@@ -37,7 +37,7 @@ def logs_import_tab_layout():
         dcc.Store(id='logs-connected', data=False),
         dcc.Store(id='logs-datasets-store', data=[]),
         dmc.Group([
-            dmc.Badge("Beta", color="orange", variant="light", size="sm"),
+            dmc.Badge("Beta", color="brand", variant="light", size="sm"),
             dmc.ActionIcon(
                 DashIconify(icon="mdi:refresh", width=20),
                 id="logs-refresh-btn",
@@ -270,7 +270,7 @@ def handle_action(data, rowData):
                 title='Unsupported File Format',
                 message=str(e),
                 icon=DashIconify(icon='mdi:alert-circle-outline'),
-                color='red', duration=6000, position='top-center',
+                color='danger', duration=6000, position='top-center',
             )]})
             return dash.no_update, dash.no_update
         store_data, _, _, _, _ = build_store_data(dataarray)
@@ -286,7 +286,7 @@ def handle_action(data, rowData):
                 title='Unsupported File Format',
                 message=str(e),
                 icon=DashIconify(icon='mdi:alert-circle-outline'),
-                color='red', duration=6000, position='top-center',
+                color='danger', duration=6000, position='top-center',
             )]})
             return dash.no_update, dash.no_update
         store_data, metadata_children, long_values_store, delays_data, tmin = build_store_data(dataarray)

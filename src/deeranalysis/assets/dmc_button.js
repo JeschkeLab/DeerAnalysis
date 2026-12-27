@@ -54,7 +54,7 @@ dagcomponentfuncs.DMC_DualIconButton = function (props) {
         {
             onClick: onClickLeft,
             variant: props.leftVariant || props.variant || "subtle",
-            color: props.leftColor || props.color || "blue",
+            color: props.leftColor || props.color || "brand",
             size: props.size || "sm",
             radius: props.radius || "sm",
         },
@@ -69,7 +69,7 @@ dagcomponentfuncs.DMC_DualIconButton = function (props) {
         {
             onClick: onClickRight,
             variant: props.rightVariant || props.variant || "subtle",
-            color: props.rightColor || props.color || "blue",
+            color: props.rightColor || props.color || "brand",
             size: props.size || "sm",
             radius: props.radius || "sm",
         },

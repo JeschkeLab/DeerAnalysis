@@ -12,6 +12,7 @@ from deeranalysis.components.metadata_table import build_metadata_section_datarr
 from deeranalysis.utils.deerlab_options import experiment_type_options
 from deeranalysis.utils.file_parser import group_uploaded_files, parse_file_group
 import deeranalysis.components.dataset_form as df  # registers shared MATCH callbacks
+from deeranalysis.components.dmc_theme import STYLES
 
 
 def batch_import_layout():
@@ -21,21 +22,13 @@ def batch_import_layout():
         dcc.Upload(
             id='batch-upload-data',
             children=dmc.Group([
-                DashIconify(icon="material-symbols:upload-file-outline", width=36, color="var(--mantine-color-blue-6)"),
+                DashIconify(icon="material-symbols:upload-file-outline", width=36, color="var(--mantine-color-brand-6)"),
                 dmc.Stack([
                     dmc.Text("Drag and drop many files or click to select", size="sm", fw=500),
                     dmc.Text(".DSC/.DTA (Bruker BES3T) or .h5 (HDF5) — select all files at once", size="xs", c="dimmed"),
                 ], gap=2),
             ], px="md", py="sm"),
-            style={
-                'width': '100%',
-                'borderWidth': '2px',
-                'borderStyle': 'dashed',
-                'borderRadius': 'var(--mantine-radius-sm)',
-                'borderColor': 'var(--mantine-color-blue-3)',
-                'backgroundColor': 'var(--mantine-color-blue-light)',
-                'cursor': 'pointer',
-            },
+            style=STYLES["dropzone"],
             multiple=True, className="mb-2",
         ),
 
@@ -58,7 +51,7 @@ def batch_import_layout():
         ),
 
         dmc.Group([
-            dmc.Button("Save All", id='batch-save-all-btn', color='blue', size='lg', mt='lg',
+            dmc.Button("Save All", id='batch-save-all-btn', color='brand', size='lg', mt='lg',
                        leftSection=DashIconify(icon="mdi:content-save-all-outline", width=18)),
         ], justify='flex-end'),
 
@@ -78,7 +71,7 @@ def _card(index, title, dataset_store):
             ),
             dmc.Group([
                 dmc.Box(
-                    dmc.Sparkline(data=V, color="blue", h=60, w="100%", curveType="linear", strokeWidth=1.5, fillOpacity=0),
+                    dmc.Sparkline(data=V, color="brand", h=60, w="100%", curveType="linear", strokeWidth=1.5, fillOpacity=0),
                     style={'width': '200px', 'flexShrink': 0},
                 ),
                 dmc.Stack([
@@ -92,7 +85,7 @@ def _card(index, title, dataset_store):
                         dmc.ActionIcon(
                             DashIconify(icon="mdi:trash-can-outline", width=16),
                             id={'type': 'batch-remove-btn', 'page': page},
-                            variant="subtle", color="red", size="sm",
+                            variant="subtle", color="danger", size="sm",
                         ),
                     ], justify="space-between", wrap="nowrap", gap="xs"),
                     dmc.Group([
@@ -104,7 +97,7 @@ def _card(index, title, dataset_store):
                             data=experiment_type_options, size="xs", style={'flex': 1},
                         ),
                     ], gap="xs", grow=True, wrap="nowrap"),
-                    dmc.Text(id={'type': 'batch-tmin-warning', 'page': page}, size="xs", c="yellow.9"),
+                    dmc.Text(id={'type': 'batch-tmin-warning', 'page': page}, size="xs", c="warning"),
                 ], gap="xs", style={'flex': 1}),
             ], align="center", wrap="nowrap", gap="md"),
         ],
@@ -126,10 +119,10 @@ def _error_card(index, title, message):
                 dmc.ActionIcon(
                     DashIconify(icon="mdi:trash-can-outline", width=16),
                     id={'type': 'batch-remove-btn', 'page': page},
-                    variant="subtle", color="red", size="sm",
+                    variant="subtle", color="danger", size="sm",
                 ),
             ], justify="space-between", wrap="nowrap", gap="xs", mb="xs"),
-            dmc.Alert(message, color="red", variant="light"),
+            dmc.Alert(message, color="danger", variant="light"),
         ],
         id={'type': 'batch-card', 'page': page},
         withBorder=True, p="xs", radius="md",
@@ -208,7 +201,7 @@ def _error_message(message):
     return [dict(
         title='Error', message=message,
         icon=DashIconify(icon="material-symbols:warning"),
-        color='red', duration=5000, position="top-center",
+        color='danger', duration=5000, position="top-center",
     )]
 
 
@@ -289,8 +282,8 @@ def update_card_style(dataset_store, exp_type):
     warning = df.check_tmin_warning(dataset_store, exp_type)
     if warning:
         style = {
-            'backgroundColor': 'var(--mantine-color-yellow-0)',
-            'borderColor': 'var(--mantine-color-yellow-6)',
+            'backgroundColor': 'var(--mantine-color-warning-light)',
+            'borderColor': 'var(--mantine-color-warning-6)',
         }
         return style, f"⚠ {warning}"
     return {}, None

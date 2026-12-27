@@ -45,12 +45,12 @@ def results_summary(fits, title):
     if not fits:
         return dmc.Alert("None of the models describe this dataset well. The reasons are listed below. "
                          "It can help to mask artefacts in the data, or to check its experiment type and delays.",
-                         title=title, color="yellow")
+                         title=title, color="warning")
     means = [f"{fit['dist_stats']['mean']['value']:.2f}" for fit in fits]
     low, high = min(means, key=float), max(means, key=float)
     distance = low if low == high else f"{low}–{high}"
     count = "1 acceptable fit" if len(fits) == 1 else f"{len(fits)} acceptable fits"
-    return dmc.Alert(f"{count}, mean distance {distance} nm. Best: {fits[0]['name']}.", title=title, color="blue")
+    return dmc.Alert(f"{count}, mean distance {distance} nm. Best: {fits[0]['name']}.", title=title, color="brand")
 
 
 def results_grid(grid_id):

@@ -21,11 +21,12 @@ from deeranalysis.utils.deerlab_options import plotly_goodness_of_fit, plotly_lc
 from deeranalysis.components.metadata_table import build_metadata_section,build_delays_table, metadata_long_values_model,build_delays_AGgrid,delays_columnDefs
 from deeranalysis.components.download_modal import create_fit_download_modal
 from deeranalysis.utils.deerlab_fitwarnings import warnings_from_dict, count_by_level
-from deeranalysis.components.warnings import list_of_warnings_card
+from deeranalysis.components.warnings import warning_counts, list_of_warnings_card
 
 
 import deerlab as dl
 from deerlab.classes import UQResult
+from deeranalysis.components.dmc_theme import STYLES
 dash.register_page(__name__, path_template="/fit/<fit_id>")
 page_id = "fit-detail"
 
@@ -101,13 +102,13 @@ def layout(fit_id=None):
             dmc.Button(
                 "Download",
                 id="fit-dl-btn",
-                color="blue",
+                color="brand",
                 leftSection=DashIconify(icon="mdi:download", width=18),
             ),
             dmc.ActionIcon(
                 DashIconify(icon="mdi:trash", width=18),
                 variant="outline",
-                color="red",
+                color="danger",
                 id="fd-delete-btn",
             ),
         ], align="center", mb="md"),
@@ -134,7 +135,7 @@ def layout(fit_id=None):
             _fit_lcurve_plot(fit),
             ], width=7)
         ])
-    ], style={"padding": "20px"})
+    ], style=STYLES["page"])
 
     return output
 
@@ -170,8 +171,8 @@ def _error_page(message: str):
             ),
             dmc.Title("Fit Not Found", order=2),
         ], mb="md"),
-        dmc.Alert(message, color="red", title="Error"),
-    ], style={"padding": "20px"})
+        dmc.Alert(message, color="danger", title="Error"),
+    ], style=STYLES["page"])
 
 
 def deletion_modal():
@@ -182,14 +183,13 @@ def deletion_modal():
                 html.P("Are you sure you want to delete this fit? This action cannot be undone."),
                 dmc.Group([
                     dmc.Button("Cancel", id="fd-cancel-delete-btn"),
-                    dmc.Button("Delete", id="fd-confirm-delete-btn", color="red"),
+                    dmc.Button("Delete", id="fd-confirm-delete-btn", color="danger"),
                 ], justify="flex-end", mt="md"),
             ],
             centered=True,
         )
 
 def _basic_fit_info(fit):
-    input_styles = {"input": {"backgroundColor": "#fff", "color": "#212529", "opacity": 1, "cursor": "default"}}
     input_styles = {"input": {"opacity": 1, "cursor": "default"}}
     return dmc.Paper([
         dmc.Group([
@@ -400,14 +400,14 @@ def _global_datasets(fit):
                         dmc.Anchor(f"Dataset ID: {dataset_id}", href=f"/dataset/{dataset.id}", underline=False),
                         dmc.Text(f"Name: {dataset.name}"),
                         dmc.Text(f"Sample: {dataset.sample}"),
-                        dmc.Badge("Primary", color="green") if primary else None,
+                        dmc.Badge("Primary", color="success") if primary else None,
                     ], gap="xs"),
                     dmc.Sparkline(
                         data=V.tolist(),
                         w=120,
                         h=50,
                         curveType="natural",
-                        color="blue",
+                        color="brand",
                     ),
                 ], justify="space-between", align="center"),
             ], shadow="sm", p="md", mb="sm")
@@ -445,23 +445,20 @@ def _global_datasets(fit):
 
 def _warnings(fit):
     """
-    Creates a collapsable card that lists all warnings associated with the fit. 
-
+    Creates a collapsable card that lists all warnings associated with the fit.
+    Fits from older versions were not checked for warnings.
     """
+    if fit.warnings is None:
+        counts = {"critical": None, "moderate": None}
+        content = dmc.Text("This fit was not checked for warnings.", c="dimmed")
+    else:
+        warnings = warnings_from_dict(fit.warnings)
+        counts = count_by_level(warnings)
+        content = list_of_warnings_card(warnings) if warnings else dmc.Text("No warnings to display.", c="dimmed")
 
-    warnings = warnings_from_dict(getattr(fit, "warnings", None))
-    counts = count_by_level(warnings) if warnings is not None else None
-    if counts is None:
-        counts = {"critical": "-", "moderate": "-"}
-    
-    counts_sec = dmc.Group([DashIconify(icon="mdi:alert-circle-outline", width=16, color="red"),
-            dmc.Text(f"{counts['critical']}", size="sm", fw=700, c="red"),
-            DashIconify(icon="mdi:alert-outline", width=16, color="orange"),
-            dmc.Text(f"{counts['moderate']}", size="sm", fw=700, c="orange"),], gap=4, wrap="nowrap")
-    
     output = dmc.Paper([
         dmc.Group([
-            dmc.Group([dmc.Title("Warnings", order=4, mb="sm"),counts_sec]),
+            dmc.Group([dmc.Title("Warnings", order=4, mb="sm"),warning_counts(**counts)]),
             dmc.Button(
                 DashIconify(icon="tabler:chevron-down"),
                 id="fd-warnings-toggle",
@@ -472,9 +469,7 @@ def _warnings(fit):
             ),
         ], justify="space-between", mb="sm"),
         dmc.Collapse(
-            html.Div([
-                list_of_warnings_card(warnings)                
-            ]),
+            content,
             id="fd-warnings-collapse",
             opened=True,
         ),
@@ -793,11 +788,11 @@ def delete_fit(n_clicks,fit_id):
         fit = session.query(Fit).filter_by(id=fit_id).first()
         if fit is None:
             session.close()
-            return _alert("Dataset not found in the database.", "red", "Delete Error")
+            return _alert("Dataset not found in the database.", "danger", "Delete Error")
 
         session.delete(fit)
         session.commit()
         session.close()
         return dcc.Location(pathname="/", id="fd-redirect-home"), False
     except Exception as exc:
-        return _alert(f"Error deleting dataset: {exc}", "red", "Delete Error"), False
+        return _alert(f"Error deleting dataset: {exc}", "danger", "Delete Error"), False

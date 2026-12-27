@@ -17,6 +17,7 @@ from deeranalysis.components.download_modal import create_dataset_download_modal
 from deeranalysis.components.metadata_table import build_metadata_section,metadata_long_values_model
 
 import json
+from deeranalysis.components.dmc_theme import STYLES
 dash.register_page(__name__, path='/')
 page_id = "datasets-page"
 
@@ -45,7 +46,7 @@ columnDefs = [
         "cellRendererParams": {
             "leftIcon": "mdi:open-in-new",
             "rightIcon": "mdi:download-outline",
-            "color": "blue",
+            "color": "brand",
             "size": "sm",
             "radius": "sm",
         },
@@ -68,7 +69,7 @@ fits_columnDefs = [
         "cellRendererParams": {
             "leftIcon": "mdi:open-in-new",
             "rightIcon": "mdi:download-outline",
-            "color": "blue",
+            "color": "brand",
             "size": "sm",
             "radius": "sm",
         },
@@ -96,7 +97,7 @@ layout = html.Div([
             #     dbc.Col([dbc.Button("Refresh", id="refresh-datasets-btn", color="primary", size="sm", n_clicks=0)], width="auto"),
             # ], className="align-items-center g-2 mb-2"),
             dmc.Group([dmc.Title("Existing Datasets", order=3),
-                       dmc.ActionIcon(DashIconify(icon="mdi:refresh", width=18), id="refresh-datasets-btn", variant="outline", color="blue",n_clicks=0)], mb="md"),
+                       dmc.ActionIcon(DashIconify(icon="mdi:refresh", width=18), id="refresh-datasets-btn", variant="outline", color="brand",n_clicks=0)], mb="md"),
             html.Div(
                 dag.AgGrid(
                     id="datasets_table",
@@ -152,7 +153,7 @@ layout = html.Div([
                             value="metadata",
                             children=html.Div(
                                 id="metadata-content",
-                                style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
+                                style=STYLES["metadata"],
                             ),
                         ),
                     ],

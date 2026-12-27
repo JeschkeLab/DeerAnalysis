@@ -90,3 +90,11 @@ class TestDeerLabWarningBackground:
         # One chi-squared warning per dataset of the global fit
         chi2_warnings = [w for w in fit_warnings if isinstance(w, Chi2Warning)]
         assert len(chi2_warnings) == 1
+
+@pytest.mark.parametrize("stored, message", [(None, "not checked"), ([], "No warnings")])
+def test_fit_detail_without_warnings(stored, message):
+    """Fits from older versions have no list of warnings."""
+    import deeranalysis.app  # Registers the pages
+    from deeranalysis.pages.fit_detail import _warnings
+    from deeranalysis.utils.database import Fit
+    assert message in str(_warnings(Fit(warnings=stored)))

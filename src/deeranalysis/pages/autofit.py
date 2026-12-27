@@ -39,7 +39,7 @@ layout = html.Div([
             dcc.Graph(id="autofit-plot", figure=plotly_autofit(), style={"height": "50vh"},
                       config={"responsive": True, "toImageButtonOptions": {"format": "svg"}}),
             html.Div(results_grid("autofit-table"), id="autofit-table-container", style={"display": "none"}),
-            dmc.Button("Save selected fits", id="autofit-save-btn", color="green", variant="outline", disabled=True,
+            dmc.Button("Save selected fits", id="autofit-save-btn", color="success", variant="outline", disabled=True,
                        my="sm", leftSection=DashIconify(icon="material-symbols:save", width=20)),
             html.Div(id="autofit-excluded"),
         ], span=9),
@@ -72,10 +72,10 @@ def update_datasets(_pathname):
 def queue_autofit(_n_clicks, dataset_id, datasets):
     """Queue an autofit of the selected dataset, which is shown once it has finished."""
     if not dataset_id:
-        fpc.notify("No Dataset", "Please select a dataset first.", "mdi:alert-circle-outline", "yellow")
+        fpc.notify("No Dataset", "Please select a dataset first.", "mdi:alert-circle-outline", "warning")
         return no_update
     label = next((d["label"] for d in datasets if d["value"] == dataset_id), f"dataset {dataset_id}")
-    fpc.notify("Fit Queued", f"Queued AutoFit for {label}.", "mdi:clock-outline", "blue")
+    fpc.notify("Fit Queued", f"Queued AutoFit for {label}.", "mdi:clock-outline", "brand")
     return create_job("auto_fit", page_id, label, {"dataset_id": dataset_id, "fit_name": "AutoFit"})
 
 
@@ -167,7 +167,7 @@ def expand_fit(button, results):
     """Show everything about a fit in the table, with the tabs that its own page has."""
     job = get_job(results["job_id"], with_result=True)
     if job is None:
-        fpc.notify("Fit Not Found", "The results of this job have been deleted.", "mdi:alert-circle-outline", "yellow")
+        fpc.notify("Fit Not Found", "The results of this job have been deleted.", "mdi:alert-circle-outline", "warning")
         return (no_update,) * 7
     fit = job.result_data["fits"][int(button["rowId"])]
     return (True, f"{job.label} – {fit['name']}", {k: fit[k] for k in ("data", "gof", "dist_stats", "warnings")},
@@ -198,8 +198,8 @@ def save_selected(n_clicks, results, selection):
     """Save the selected fits to the dataset, unless they already are."""
     job = get_job(results["job_id"], with_result=True) if n_clicks and results and selection else None
     if job is None:
-        fpc.notify("Nothing Saved", "Please select at least one fit.", "mdi:alert-circle-outline", "yellow")
+        fpc.notify("Nothing Saved", "Please select at least one fit.", "mdi:alert-circle-outline", "warning")
         return
     save_fit_from_job(job, {"fits": [job.result_data["fits"][int(row["id"])] for row in selection]})
     update_job(job.id, saved=True)
-    fpc.notify("Fits Saved", f"The selected fits are saved to {job.label}.", "mdi:check-circle-outline", "green")
+    fpc.notify("Fits Saved", f"The selected fits are saved to {job.label}.", "mdi:check-circle-outline", "success")

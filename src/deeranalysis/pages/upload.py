@@ -13,6 +13,7 @@ from deeranalysis.components.batch_import import batch_import_layout
 from deeranalysis.components.logs_import_tab import logs_import_tab_layout
 from deeranalysis.utils.logs_plugin import check_logs_api_key
 import deeranalysis.components.dataset_form as df # registers shared MATCH callbacks
+from deeranalysis.components.dmc_theme import STYLES, file_slot_style
 
 dash.register_page(__name__)
 page_id = 'upload'
@@ -33,21 +34,13 @@ def _single_import_layout():
             dcc.Upload(
                 id='upload-data',
                 children=dmc.Group([
-                    DashIconify(icon="material-symbols:upload-file-outline", width=36, color="var(--mantine-color-blue-6)"),
+                    DashIconify(icon="material-symbols:upload-file-outline", width=36, color="var(--mantine-color-brand-6)"),
                     dmc.Stack([
                         dmc.Text("Drag and drop files or click to select", size="sm", fw=500),
                         dmc.Text(".DSC/.DTA, .h5, .csv, .txt, .dat", size="xs", c="dimmed"),
                     ], gap=2),
                 ], px="md", py="sm"),
-                style={
-                    'width': '100%',
-                    'borderWidth': '2px',
-                    'borderStyle': 'dashed',
-                    'borderRadius': 'var(--mantine-radius-sm)',
-                    'borderColor': 'var(--mantine-color-blue-3)',
-                    'backgroundColor': 'var(--mantine-color-blue-light)',
-                    'cursor': 'pointer',
-                },
+                style=STYLES["dropzone"],
                 multiple=True, className="mb-2"
             ),
             dcc.Store(id='bruker-files-store'),
@@ -106,7 +99,7 @@ def _single_import_layout():
                             dmc.AccordionPanel(
                                 children=html.Div(
                                     id={'type': "metadata-content", 'page': page_id},
-                                    style={"maxHeight": "28vh", "overflow": "auto", "padding": "10px"},
+                                    style=STYLES["metadata"],
                                 )
                             ),
                         ],
@@ -118,7 +111,7 @@ def _single_import_layout():
         dmc.GridCol([
             data_viewer_layout(page_id=page_id, masking_enabled=True),
             dmc.Button("Add Dataset to Library", id={'type': 'save-dataset-btn', 'page': page_id},
-                       color="blue", mb="lg", size="lg"),
+                       color="brand", mb="lg", size="lg"),
         ], span=8),
     ])
 
@@ -170,7 +163,7 @@ def layout():
                 ], grow=True),
                 dmc.Group([
                     dmc.Button('Cancel', id='csv-cancel-btn', color='gray', variant='subtle'),
-                    dmc.Button('Import', id='csv-import-btn', color='blue',
+                    dmc.Button('Import', id='csv-import-btn', color='brand',
                                leftSection=DashIconify(icon='mdi:file-import-outline', width=16)),
                 ], justify='flex-end'),
             ], gap='md'),
@@ -186,7 +179,7 @@ def layout():
                 *([dmc.TabsTab(
                     "LOGS Import", value="logs",
                     leftSection=DashIconify(icon="mdi:file-document-outline", width=16),
-                    rightSection=dmc.Badge("Beta", color="orange", variant="light", size="xs"),
+                    rightSection=dmc.Badge("Beta", color="brand", variant="light", size="xs"),
                 )] if check_logs_api_key() else []),
             ]),
             dmc.TabsPanel(value="single", pt="lg", children=_single_import_layout()),
@@ -201,7 +194,7 @@ def _error_message(message):
         title='Error',
         message=message,
         icon=DashIconify(icon="material-symbols:warning"),
-        color='red',
+        color='danger',
         duration=4000,
         position="top-center",
     )]
@@ -302,15 +295,7 @@ def handle_bruker_slot_upload(dsc_content, dta_content, dsc_filename, dta_filena
 
 def _bruker_slot(ext, entry):
     """Contents and style of one dashed .DSC/.DTA box."""
-    color = 'green' if entry else 'orange'
-    style = {
-        'borderWidth': '2px',
-        'borderStyle': 'dashed',
-        'borderRadius': 'var(--mantine-radius-sm)',
-        'borderColor': f'var(--mantine-color-{color}-4)',
-        'backgroundColor': f'var(--mantine-color-{color}-light)',
-        'cursor': 'pointer',
-    }
+    color = 'success' if entry else 'warning'
     if entry:
         icon, subtitle = 'material-symbols:check-circle-outline', 'Click or drop to replace'
         # Truncate only the stem so the file ending stays visible
@@ -329,7 +314,7 @@ def _bruker_slot(ext, entry):
             dmc.Text(subtitle, size='xs', c='dimmed'),
         ], gap=2, style={'minWidth': 0, 'flex': 1}),
     ], px='sm', py='xs', wrap='nowrap')
-    return children, style
+    return children, file_slot_style(color)
 
 
 @callback(
@@ -435,7 +420,7 @@ def update_csv_preview(csv_store, skiprows, separator, has_header):
     try:
         df = parse_csv_raw(csv_store['content'], skiprows, separator or ',', has_header=bool(has_header))
     except Exception as e:
-        return dmc.Alert(f"Could not parse file: {e}", color='red'), [], [], []
+        return dmc.Alert(f"Could not parse file: {e}", color='danger'), [], [], []
 
     col_options = [{'label': str(c), 'value': str(c)} for c in df.columns]
     preview = dag.AgGrid(

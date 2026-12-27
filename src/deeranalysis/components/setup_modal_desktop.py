@@ -162,7 +162,7 @@ def create_setup_modal(id="setup-modal"):
     def download_models(n_clicks):
         if n_clicks:
             download_deernet_models()
-            return DashIconify(icon="tabler:check", color="green"), "filled", False
+            return DashIconify(icon="tabler:check", color="var(--mantine-color-success-text)"), "filled", False
         return dash.no_update
 
 
@@ -196,12 +196,12 @@ def create_setup_modal(id="setup-modal"):
                     children=[
                         dmc.Text("DeerNet is neural network based tool for analysing DEER data."),
                         dmc.Text("DeerNet is an optional plugin for DeerAnalysis, but requires the AI-models to be downloaded. If you want to use DeerNet, please download the models using the green button below. This can also be done later in the settings page."),
-                        dmc.Button("Download DeerNet Models", id="download-deernet-models", variant="outline", color="green", className="mt-2"),
+                        dmc.Button("Download DeerNet Models", id="download-deernet-models", variant="outline", color="success", className="mt-2"),
                     ]
                 ),
                 dmc.StepperStep(
                     label="Step 3:",
-                    description=dmc.Group([dmc.Text("LOGS Plugin (optional)", size="sm"), dmc.Badge("Beta", color="orange", variant="light", size="sm")], gap="xs"),
+                    description=dmc.Group([dmc.Text("LOGS Plugin (optional)", size="sm"), dmc.Badge("Beta", color="brand", variant="light", size="sm")], gap="xs"),
                     children=[
                         dmc.Text("For users of the LOGS data-repository from SciY (Bruker), we have implemented a plugin to import data directly"),
                         dmc.Text("To use the LOGS plugin, you need to have a API-key for your server, and the server needs to be running and accessible."),

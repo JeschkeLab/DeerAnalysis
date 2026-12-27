@@ -111,7 +111,7 @@ def check_tmin_warning(store, exp_type):
 def check_tmin(store, exp_type):
     message = check_tmin_warning(store, exp_type)
     if message:
-        return dmc.Alert(title="Warning: tmin may be incorrect", children=message, color="yellow", mb="md")
+        return dmc.Alert(title="Warning: tmin may be incorrect", children=message, color="warning", mb="md")
     return None
 
 
@@ -175,19 +175,19 @@ def save_dataset(n_clicks, project_name, sample_name, dataset_name, dataset_stor
     if not project_name or not sample_name or not dataset_name:
         _notify('Missing Information',
                 'Please fill in all required fields (Project, Sample, and Dataset names)',
-                'mdi:alert-circle-outline', 'yellow')
+                'mdi:alert-circle-outline', 'warning')
         return no_update_9
 
     if dataset_store is None:
         _notify('No Dataset',
                 'No dataset loaded. Please upload or select a dataset first.',
-                'mdi:alert-circle-outline', 'yellow')
+                'mdi:alert-circle-outline', 'warning')
         return no_update_9
 
     session = get_session()
     if session is None:
         _notify('Database Error', 'Could not connect to the database.',
-                'material-symbols:warning', 'red')
+                'material-symbols:warning', 'danger')
         return no_update_9
 
     delays = dataset_store.get('delays', {})
@@ -228,5 +228,5 @@ def save_dataset(n_clicks, project_name, sample_name, dataset_name, dataset_stor
 
     _notify('Success',
             f"Dataset '{dataset_name}' successfully saved to project '{project_name}'!",
-            'material-symbols:check-circle', 'green', position='bottom-right')
+            'material-symbols:check-circle', 'success', position='bottom-right')
     return '', '', '', None, [], plot_upload(None), 0, None, {}

@@ -7,12 +7,13 @@ from dash_iconify import DashIconify
 
 from deeranalysis.components.fit_finder import fit_select
 from deeranalysis.components.dataset_search_model import create_dataset_modal, search_fit_modal
-from deeranalysis.utils.deerlab_options import plotly_comparison, colour_scheme_dark, colour_scheme_light
+from deeranalysis.utils.deerlab_options import plotly_comparison
 from deeranalysis.utils.deerlab_fitwarnings import warnings_from_dict, count_by_level
-from deeranalysis.components.warnings import list_of_warnings_card, list_of_warnings_modal
+from deeranalysis.components.warnings import warning_counts, list_of_warnings_card, list_of_warnings_modal
 
 
 from deerlab import UQResult, noiselevel
+from deeranalysis.components.dmc_theme import colour_scheme_dark
 dash.register_page(__name__)
 
 PAGE_ID = 'comparison'
@@ -310,7 +311,7 @@ def open_comp_warnings_modal(n_clicks_list, warnings_store):
 
     warnings = warnings_from_dict(warnings_store[index] or [])
     if len(warnings) == 0:
-        children = dmc.Text("No warnings to display.", c="gray", size="md")
+        children = dmc.Text("No warnings to display.", c="dimmed", size="md")
     else:
         children = list_of_warnings_card(warnings)
     return True, f"Warnings – Dataset {index + 1}", children
@@ -478,17 +479,14 @@ def _warnings_cell(warnings, index):
         return dmc.Text("–", size="sm")
     counts = count_by_level(warnings_from_dict(warnings))
     expand_button = dmc.ActionIcon(
-        DashIconify(icon="mdi:arrow-expand", width=14, color="gray"),
+        DashIconify(icon="mdi:arrow-expand", width=14, color="var(--mantine-color-dimmed)"),
         id={'type': 'comp-warnings-expand-btn', 'index': index},
         variant="transparent",
         size="sm",
         disabled=len(warnings) == 0,
     )
     return dmc.Group([
-        dmc.Group([DashIconify(icon="mdi:alert-circle-outline", width=16, color="red"),
-        dmc.Text(f"{counts['critical']}", size="sm", fw=700, c="red"),
-        DashIconify(icon="mdi:alert-outline", width=16, color="orange"),
-        dmc.Text(f"{counts['moderate']}", size="sm", fw=700, c="orange"),], gap=4, wrap="nowrap"),
+        warning_counts(**counts),
         expand_button,],
         justify="space-between")
 

@@ -22,6 +22,7 @@ from deeranalysis.components.warnings import list_of_warnings_modal
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 
 import os
+from deeranalysis.components.dmc_theme import STYLES
 page_id='deernet'
 
 layout = html.Div([
@@ -34,10 +35,10 @@ layout = html.Div([
             create_fit_download_modal(page_id=page_id),
             list_of_warnings_modal(page_id=page_id),
             html.Div([
-                dmc.Select(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", style={'flex': '1 1 0'}),
+                dmc.Select(id={'type': 'dataset-dropdown', 'page': page_id}, label="Select a dataset", style=STYLES["input_row_item"]),
                 dmc.ActionIcon(DashIconify(icon='material-symbols:search', width=20),
-                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style={'marginTop': '25px'})
-            ], style={'display': 'flex', 'flexDirection': 'row', 'alignItems': 'flex-end', 'gap': '8px'}),
+                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
+            ], style=STYLES["input_row"]),
             dmc.Space(h=10),
             dmc.Select(label='Model Size',
                 id='dn-model-size',
@@ -66,7 +67,7 @@ layout = html.Div([
                     fpc.dist_stats_tab(page_id),
                     fpc.dipolar_spectrum_tab(page_id),
                 ),
-                ], style={'display': 'flex', 'flexDirection': 'column', 'height': 'calc(100vh - 160px)', 'gap': '12px'})
+                ], style=STYLES["results_column"])
         ], width=9), # dbc.col
     ]), # dbc.row
     # Hidden store for fit results
@@ -112,7 +113,7 @@ def update_dropdown(pathname):
 )
 def queue_fit(n_clicks, dataset_id, model_size, fit_name):
     if not dataset_id:
-        fpc.notify('No Dataset', 'Please select a dataset first.', 'mdi:alert-circle-outline', 'yellow')
+        fpc.notify('No Dataset', 'Please select a dataset first.', 'mdi:alert-circle-outline', 'warning')
         return dash.no_update, dash.no_update
 
     session = get_session()
@@ -124,13 +125,13 @@ def queue_fit(n_clicks, dataset_id, model_size, fit_name):
     if dataset_entry.exp not in deernet_experiments:
         session.close()
         alert = dmc.Alert(f"Dataset {label} has unsupported experiment type '{dataset_entry.exp}'. Supported types are {', '.join(deernet_experiments)}.",
-                          title='Error!', color="red", duration=10000, withCloseButton=True)
+                          title='Error!', color="danger", duration=10000, withCloseButton=True)
         return alert, dash.no_update
     session.close()
 
     params = {'fit_name': fit_name, 'dataset_id': dataset_id, 'model_size': model_size}
     job_id = create_job(job_type='deernet_fit', page=page_id, label=label, params=params)
-    fpc.notify('Fit Queued', f'Queued DeerNet fit for {label}.', 'mdi:clock-outline', 'blue')
+    fpc.notify('Fit Queued', f'Queued DeerNet fit for {label}.', 'mdi:clock-outline', 'brand')
     return dash.no_update, job_id
 
 
@@ -207,7 +208,7 @@ def save_fit(n_clicks, dataset_id,dataset_store,fit_name):
     session.commit()
     session.close()
     
-    return dmc.Alert("Fit saved successfully!", color="green", duration=4000)
+    return dmc.Alert("Fit saved successfully!", color="success", duration=4000)
 
 
 @callback(

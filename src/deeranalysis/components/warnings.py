@@ -5,6 +5,7 @@ import dash
 from dash import html, dcc, callback, Input, Output, State,clientside_callback, MATCH, ALL, ALLSMALLER
 from dash_iconify import DashIconify
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict, warnings_from_dict,FitWarning
+from deeranalysis.components.dmc_theme import STYLES
 
 def warning_card(warning):
     if issubclass(type(warning), FitWarning):
@@ -17,39 +18,21 @@ def warning_card(warning):
         level = warning.get('level', 'moderate')
     else:
         raise ValueError("Warning must be a FitWarning instance or a dictionary.")
-    if level == 'critical':
-        card_color = "#F8D7DA"
-        card_icon = DashIconify(icon="mdi:alert-circle-outline", width=36, color="#721C24")
-    else:
-        card_color = "#FFF3CD"
-        card_icon = DashIconify(icon="mdi:alert-circle-outline", width=36, color="#856404")
-    # warning_title = dmc.Text("Conc Parameter Warning", c="#856404",fw=700)
-    # warning_message = dmc.Text("This is a warning message.", c="#856404")
+    return dmc.Alert(warning_message, title=warning_title, color="danger" if level == "critical" else "warning",
+                     icon=DashIconify(icon="mdi:alert-circle-outline", width=36))
 
-    card = dmc.Card(
-        children=[
-            dmc.Group(
-                children=[
-                    dmc.Box(card_icon, style={"flexShrink": 0}),
-                    dmc.Stack(
-                        children=[
-                            dmc.Text(warning_title, c="#856404",fw=700),
-                            dmc.Text(warning_message, c="#856404")
-                        ],
-                        gap="xs",
-                        style={"flex": 1, "minWidth": 0},
-                    )
-                ],
-                gap="xs",
-                align="flex-start",
-                wrap="nowrap",
-            )
-        ],
-        shadow="sm",
-        p="md", 
-        style={"backgroundColor": card_color, "borderRadius": "8px"}
-    )
-    return card
+
+def warning_counts(critical, moderate, size="sm", icon_width=16, **kwargs):
+    """Numbers of critical and moderate warnings with their icons. None is shown as "–"."""
+    children = []
+    for label, icon, colour, count in (("Critical", "mdi:alert-circle-outline", "danger", critical),
+                                       ("Moderate", "mdi:alert-outline", "warning", moderate)):
+        children += [
+            dmc.Tooltip(DashIconify(icon=icon, width=icon_width, color=f"var(--mantine-color-{colour}-text)"),
+                        label=f"{label} Warnings", position="top", withArrow=True),
+            dmc.Text("–" if count is None else f"{count}", size=size, fw=700, c=colour),
+        ]
+    return dmc.Group(children, **{"gap": 4, "wrap": "nowrap", **kwargs})
 
 
 def number_of_warnings_children(critical, moderate, page_id):
@@ -62,28 +45,11 @@ def number_of_warnings_children(critical, moderate, page_id):
     """
     title = "Warnings"
 
-    critical_color = "red"
-    moderate_color = "orange"
-
     expand_button = dmc.ActionIcon(
-        DashIconify(icon="mdi:arrow-expand", width=20, color="gray"),
+        DashIconify(icon="mdi:arrow-expand", width=20, color="var(--mantine-color-dimmed)"),
         variant="transparent",
         size="lg",
         id={"type": "n_warnings_overview-expand-button", "page": page_id},
-    )
-
-    def _count(n):
-        return "–" if n is None else f"{n}"
-
-    value_line = dmc.Group(
-        [
-            dmc.Tooltip(DashIconify(icon="mdi:alert-circle-outline", width=20, color=critical_color),label="Critical Warnings", position="top", withArrow=True),
-            dmc.Text(_count(critical), size="xl", fw=700, c=critical_color),
-            dmc.Tooltip(DashIconify(icon="mdi:alert-outline", width=20, color=moderate_color),label="Moderate Warnings", position="top", withArrow=True),
-            dmc.Text(_count(moderate), size="xl", fw=700, c=moderate_color),
-        ],
-        align="center",
-        justify="center"
     )
 
     return [
@@ -93,7 +59,7 @@ def number_of_warnings_children(critical, moderate, page_id):
             ],
             style={"position": "relative"}
         ),
-        value_line,
+        warning_counts(critical, moderate, size="xl", icon_width=20, gap="md", justify="center"),
     ]
 
 
@@ -109,7 +75,7 @@ def number_of_warnings_card(critical, moderate, page_id):
             id={"type": "overview-card", "metric": "warnings", "page": page_id},
             withBorder=True,
             p="md",
-            style={"textAlign": "center", "minWidth": 120},
+            style=STYLES["metric_card"],
         )
 
     
@@ -133,7 +99,7 @@ def list_of_warnings_card(warnings):
 
 def list_of_warnings_modal(page_id):
 
-    children = dmc.Text("No warnings to display.", c="gray", size="md")
+    children = dmc.Text("No warnings to display.", c="dimmed", size="md")
     modal = dmc.Modal(
         title="Warnings",
         id={"type": "n_warnings_overview-modal", "page": page_id},
@@ -161,10 +127,10 @@ def update_warnings_modal_content(n_, fit_results_store, fit_results_store_multi
         fit_results_store = fit_results_store_multi
     if fit_results_store is None:
         return dash.no_update
-    warnings = warnings_from_dict(fit_results_store.get('warnings', []))
+    warnings = warnings_from_dict(fit_results_store.get('warnings') or [])
 
     if len(warnings) == 0:
-        children = dmc.Text("No warnings to display.", c="gray", size="md")
+        children = dmc.Text("No warnings to display.", c="dimmed", size="md")
     else:
         children = list_of_warnings_card(warnings)
 
