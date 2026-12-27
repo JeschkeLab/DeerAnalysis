@@ -33,6 +33,8 @@ excludes = [
     'gi',
     'cefpython3',
     'tkinter',
+    'pytest',
+    '_pytest',
 #    'numba',
 #    'llvmlite',
 ]
@@ -50,6 +52,14 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+# Leave out large files which the app does not use: source maps, the development version of Dash's JavaScript,
+# Plotly's Jupyter widget, and a second copy of ONNX Runtime (the Python module contains its own)
+unused_data = ('.map', 'dash_renderer.dev.js', 'widgetbundle.js')
+unused_libraries = ('libonnxruntime.', 'onnxruntime.dll')
+a.datas = [d for d in a.datas if not d[0].endswith(unused_data)]
+a.datas = [d for d in a.datas if not os.path.basename(d[0]).startswith(unused_libraries)]
+a.binaries = [b for b in a.binaries if not os.path.basename(b[0]).startswith(unused_libraries)]
+
 pyz = PYZ(a.pure)
 
 splash = Splash(

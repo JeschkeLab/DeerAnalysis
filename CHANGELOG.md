@@ -35,6 +35,7 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
   range was usually divided into 100 points.
 - The metadata of a dataset is now shown with clear names and units, and pulse programs can be read, expanded and copied,
   both when importing and on the dataset pages. CSV files show their metadata too when importing.
+- The desktop app starts much faster after its first launch, and is smaller.
 - DeerLab 1.2 or later is now required.
 
 ### Fixed

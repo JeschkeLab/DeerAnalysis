@@ -8,6 +8,11 @@ from pathlib import Path
 from urllib.parse import unquote
 from flask import request as _flask_request, jsonify as _jsonify
 
+if getattr(sys, 'frozen', False):
+    # PyInstaller gives matplotlib (imported by DeerLab) a new config folder in every process, so
+    # it would rebuild its font cache, which takes several seconds, each time. Use a permanent one.
+    os.environ['MPLCONFIGDIR'] = str(Path.home() / '.deeranalysis' / 'matplotlib')
+
 if __name__ == "__main__" and getattr(sys, 'frozen', False):
     # In a PyInstaller-frozen app, sys.executable is DeerAnalysis itself, so every helper
     # process that `multiprocess` (used by Dash's DiskcacheManager) starts re-launches this

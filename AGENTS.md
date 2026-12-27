@@ -231,6 +231,8 @@ uv run pytest
   worker does this), and `params` and results must be JSON-serializable (see `to_jsonable`).
 - **Frozen child processes** re-launch `main.py`; the block at its top handles them and must stay before the other
   imports of the app, or the app opens new windows repeatedly.
+- **Unused files are left out of the PyInstaller builds** — the specs filter `a.datas` and `a.binaries`. If a
+  library works in development but not in the built app, check these filters.
 - **JSON columns** require the (de)serialization helpers; don't treat stored arrays as plain lists.
 - **Two rendering contexts** (browser dev vs. pywebview desktop) — features like the native
   figure-save bridge only exist in the desktop context.
