@@ -17,7 +17,8 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 - The pathways offered on the fitting pages now depend on the experiment type of the selected datasets.
 - Pathway 5 is selected automatically for 5-pulse DEER, with a warning if it is deselected.
 - Pathway selection for background-only fits.
-- Help for the dipolar pathways, background models, distance models, compactness and multi-start fitting.
+- Help for the dipolar pathways, background models, distance models, compactness, multi-start fitting and
+  the start time `tmin` of a dataset.
 
 ### Changed
 
@@ -45,6 +46,7 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
   parameter, and fits from versions without fit warnings.
 - Automatic fit names not updating on the background page.
 - The compactness switch having no effect on global fits.
+- Edit windows of the batch import opening again when more files are added.
 - Global fits ignoring a fixed regularisation parameter.
 - The "Reset to Defaults" button on the configuration page doing nothing.
 - Missing χ² values and χ² warnings for DeerNet fits.

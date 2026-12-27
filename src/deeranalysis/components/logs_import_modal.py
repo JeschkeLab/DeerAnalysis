@@ -5,6 +5,7 @@ from deeranalysis.utils.pulsespel_parser import parse_PulseSpel
 from deeranalysis.components.metadata_table import build_metadata_section_datarray, metadata_long_values_model
 from deeranalysis.components.data_viewer import data_viewer_layout, plot_upload
 from deeranalysis.utils.deerlab_options import experiment_type_options
+from deeranalysis.components.help_modal import with_help
 import deeranalysis.components.dataset_form  # registers shared MATCH callbacks
 import dash_ag_grid as dag
 import json
@@ -37,7 +38,7 @@ def create_logs_import_modal(id="logs-import-modal", title="Import from LOGs"):
                     ),
                     dmc.Title("Delays", order=4, mt="md", mb="sm"),
                     html.Div(id={'type': 'tmin-warning-div', 'page': page_id}),
-                    dmc.NumberInput(
+                    with_help(dmc.NumberInput(
                         id={'type': 'tmin', 'page': page_id},
                         label='tmin (ns)',
                         allowNegative=True,
@@ -46,8 +47,8 @@ def create_logs_import_modal(id="logs-import-modal", title="Import from LOGs"):
                         stepHoldDelay=500,
                         stepHoldInterval=100,
                         decimalScale=2,
-                        mb="sm",
-                    ),
+                    ), "tmin", page=page_id, size="input-xs"),
+                    dmc.Space(h=10),
                     dag.AgGrid(
                         id={'type': 'delays-grid', 'page': page_id},
                         columnDefs=[

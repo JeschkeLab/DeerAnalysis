@@ -24,7 +24,7 @@ from deeranalysis.components.fit_page_components import (
     fit_plot,
     dist_stats_tab,
 )
-from deeranalysis.components.help_modal import help_button, with_help
+from deeranalysis.components.help_modal import with_help
 import deeranalysis.components.fit_page_components as fpc
 from deeranalysis.components.jobs_drawer import queued_jobs_panel
 from deeranalysis.utils.job_tracking import create_job, get_job
@@ -72,17 +72,14 @@ layout = html.Div([
             dmc.Space(h=10),
             fpc.pathway_input(page_id),
             dmc.Space(h=10),
-            dmc.Group([
-                dmc.NumberInput(
-                    id={"type": "multi-start", "page": page_id},
-                    label="Number of Multi-Starts",
-                    value=1,
-                    min=1,
-                    step=1,
-                    w="90%",
-                    description="Number of multi-starts to perform during fitting. This can help avoid local minima, but will increase fitting time.",),
-                help_button("multi-start"),
-            ],gap=4),
+            with_help(dmc.NumberInput(
+                id={"type": "multi-start", "page": page_id},
+                label="Number of Multi-Starts",
+                value=1,
+                min=1,
+                step=1,
+                description="Number of multi-starts to perform during fitting. This can help avoid local minima, but will increase fitting time.",
+            ), "multi-start"),
             fpc.distance_slider(page_id),
             dmc.Space(h=10),
             dmc.Button(

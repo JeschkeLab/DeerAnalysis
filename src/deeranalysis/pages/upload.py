@@ -7,6 +7,7 @@ from dash_iconify import DashIconify
 from deeranalysis.components.metadata_table import build_metadata_section_datarray, metadata_long_values_model
 from deeranalysis.components.data_viewer import data_viewer_layout, plot_upload
 from deeranalysis.utils.deerlab_options import experiment_type_options
+from deeranalysis.components.help_modal import with_help
 from deeranalysis.utils.csv_loader import parse_csv_raw, build_csv_store
 from deeranalysis.utils.file_parser import load_bes3t, enrich_bes3t, load_hdf5, enrich_hdf5, dataarray_to_store
 from deeranalysis.components.batch_import import batch_import_layout
@@ -68,7 +69,7 @@ def _single_import_layout():
 
             dmc.Title("Delays", order=4, mt="md", mb="sm"),
             html.Div(id={'type': 'tmin-warning-div', 'page': page_id}),
-            dmc.NumberInput(
+            with_help(dmc.NumberInput(
                 id={'type': 'tmin', 'page': page_id},
                 label='tmin (ns)',
                 allowNegative=True,
@@ -77,8 +78,8 @@ def _single_import_layout():
                 stepHoldDelay=500,
                 stepHoldInterval=100,
                 decimalScale=2,
-                mb="sm",
-            ),
+            ), "tmin", page=page_id, size="input-xs"),
+            dmc.Space(h=10),
             dag.AgGrid(
                 id={'type': 'delays-grid', 'page': page_id},
                 columnDefs=[

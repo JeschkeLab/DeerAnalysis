@@ -10,6 +10,7 @@ import numpy as np
 from deeranalysis.components.data_viewer import data_viewer_layout, plot_upload
 from deeranalysis.components.metadata_table import build_metadata_section_datarray, metadata_long_values_model
 from deeranalysis.utils.deerlab_options import experiment_type_options
+from deeranalysis.components.help_modal import with_help
 from deeranalysis.utils.file_parser import group_uploaded_files, parse_file_group
 import deeranalysis.components.dataset_form as df  # registers shared MATCH callbacks
 from deeranalysis.components.dmc_theme import STYLES
@@ -153,11 +154,12 @@ def _item_modal(index, title, dataset_store, delays_data, tmin):
                 ),
                 dmc.Title("Delays", order=4, mt="md", mb="sm"),
                 html.Div(id={'type': 'tmin-warning-div', 'page': page}),
-                dmc.NumberInput(
+                with_help(dmc.NumberInput(
                     id={'type': 'tmin', 'page': page},
                     label='tmin (ns)', allowNegative=True, value=tmin, step=4,
-                    stepHoldDelay=500, stepHoldInterval=100, decimalScale=2, mb="sm",
-                ),
+                    stepHoldDelay=500, stepHoldInterval=100, decimalScale=2,
+                ), "tmin", page=page, size="input-xs"),
+                dmc.Space(h=10),
                 dag.AgGrid(
                     id={'type': 'delays-grid', 'page': page},
                     columnDefs=[
@@ -247,11 +249,13 @@ def handle_batch_upload(contents_list, filenames_list, cards, modals, next_index
 
 @callback(
     Output({'type': 'batch-modal', 'page': MATCH}, 'opened'),
+    Output({'type': 'batch-expand-btn', 'page': MATCH}, 'n_clicks'),
     Input({'type': 'batch-expand-btn', 'page': MATCH}, 'n_clicks'),
     prevent_initial_call=True,
 )
 def open_batch_item_modal(n_clicks):
-    return bool(n_clicks)
+    # The clicks are reset, as this is called again whenever the items change
+    return (True, 0) if n_clicks else (dash.no_update, dash.no_update)
 
 
 @callback(
