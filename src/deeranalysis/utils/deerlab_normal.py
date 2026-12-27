@@ -2,7 +2,7 @@ import numpy as np
 from scipy.optimize import curve_fit
 import deerlab as dl
 import matplotlib.pyplot as plt
-from deeranalysis.utils.deerlab_options import background_only_model, distance_axis, dists_stats_to_list, experiment_info, fit_to_dict, get_experiment_option
+from deeranalysis.utils.deerlab_options import add_linked_amplitudes, background_only_model, distance_axis, dists_stats_to_list, experiment_info, fit_to_dict, get_experiment_option, link_pathways
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
 from scipy.integrate import cumulative_trapezoid
 import logging
@@ -249,6 +249,7 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
         Vmodel = kwargs['Vmodel']
     else:
         Vmodel = dl.dipolarmodel(t, r, experiment=experimentInfo, Pmodel=model,Bmodel=bg_model,parametrization=parametrization)
+        Vmodel = link_pathways(Vmodel, dataset, kwargs.pop('link_pathways', None))
         Vmodel.pathways = pathways
         Vmodel.experimentInfo = experimentInfo
         Vmodel.pulselength = pulselength
@@ -287,7 +288,8 @@ def deerlab_fitting(dataset, compactness=True, model=None, exp_type='5pDEER', ve
                  **kwargs)
     if verbosity > 1:
         print('Fit complete')
-    mod_labels = re.findall(r"(lam\d*)'", str(fit.keys()))
+    add_linked_amplitudes(fit, pathways or [])
+    mod_labels = re.findall(r"(lam\d)'", str(fit.keys()))
     if mod_labels == []:
         mod_labels= ['mod']
 

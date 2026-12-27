@@ -130,6 +130,7 @@ class Settings(Base):
     auto_save_fits = Column(Boolean, nullable=True, default=False)
     max_cached_jobs = Column(Integer, nullable=True, default=DEFAULT_MAX_CACHED_JOBS)
     max_workers = Column(Integer, nullable=True)  # None: DEFAULT_MAX_WORKERS
+    link_pathways = Column(Boolean, nullable=True)  # None: True, see link_pathways in deerlab_options
     distance_axes = Column(JSON, nullable=True)   # None: DEFAULT_DISTANCE_AXES
     
 # Database setup
@@ -257,12 +258,22 @@ def get_distance_axes():
     session.close()
     return (settings and settings.distance_axes) or DEFAULT_DISTANCE_AXES
 
-def save_distance_axes(distance_axes):
+def get_link_pathways():
+    """Returns whether equally likely pathways have the same amplitude by default."""
+    session = get_session()
+    if session is None:
+        return True
+    settings = session.query(Settings).first()
+    session.close()
+    return settings is None or settings.link_pathways is not False
+
+def save_fit_settings(distance_axes, link_pathways=True):
     session = get_session()
     if session is None:
         return
     settings = session.query(Settings).first() or Settings()
     settings.distance_axes = distance_axes
+    settings.link_pathways = link_pathways
     session.add(settings)
     session.commit()
     session.close()

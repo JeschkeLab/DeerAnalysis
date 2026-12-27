@@ -416,7 +416,7 @@ def test_model_data_has_every_offered_pathway(option):
     data = build_model_data(dataset, "bg_hom3d", [1, 2, 3, 4, 5], [2, 6])
     assert data["exp_type"] == option["value"]
     assert data["pathways"] == list(range(1, n + 1))
-    assert set(data["params"]) >= ({"mod", "reftime"} if n == 1 else {f"lam{i}" for i in range(1, n + 1)})
+    assert set(data["params"]) >= ({"reftime"} if n == 1 else {f"reftime{i}" for i in range(1, n + 1)})
 
 
 @pytest.mark.parametrize("fitting, n_traces", [

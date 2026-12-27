@@ -1,6 +1,6 @@
 """Fits a dataset with many models in parallel and keeps the ones which describe it well."""
 import os
-from itertools import combinations
+from itertools import chain, combinations
 
 import deerlab as dl
 import multiprocess
@@ -35,6 +35,7 @@ def autofit_candidates(dataset, deernet=False):
     Every combination of distance model and pathways to try for a dataset.
 
     All sets of pathways contain pathway 1, as a set can fail because of a single pathway that is not in the data.
+    Equally likely pathways, such as 2 and 3 of 4-pulse DEER, are only tried together.
     DeerNet only models pathway 1, and is only tried if `deernet` is True and it supports the experiment.
 
     Returns
@@ -43,8 +44,9 @@ def autofit_candidates(dataset, deernet=False):
         The key of the model in `AUTOFIT_MODELS` and the pathways.
     """
     option = get_experiment_option(dataset)
-    others = range(2, option["max_pathways"] + 1)
-    pathway_sets = [[1, *extra] for n in range(len(others) + 1) for extra in combinations(others, n)]
+    linked = option.get("link", [])
+    others = [linked] * bool(linked) + [[p] for p in range(2, option["max_pathways"] + 1) if p not in linked]
+    pathway_sets = [sorted([1, *chain(*extra)]) for n in range(len(others) + 1) for extra in combinations(others, n)]
     candidates = [(model, pathways) for pathways in pathway_sets for model in AUTOFIT_MODELS if model != "deernet"]
     return candidates + [("deernet", [1])] * (deernet and "deernet" in option)
 
@@ -92,7 +94,7 @@ def run_candidate(args):
             fit = deernet_fitting(dataset, mask, deernet_dir)
         else:
             fit = deerlab_fitting(dataset, compactness=False, model=model and getattr(dl, model), pathways=pathways,
-                                  mask=mask, r=distance_axis(*distance_limits(dataset.t.values), **axis))
+                                  mask=mask, link_pathways=True, r=distance_axis(*distance_limits(dataset.t.values), **axis))
     except Exception as error:
         return {"name": name, "reason": f"The fit failed: {error}"}
 

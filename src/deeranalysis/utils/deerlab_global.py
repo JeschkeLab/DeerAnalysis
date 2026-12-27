@@ -8,7 +8,7 @@ import numpy as np
 import re
 
 from deeranalysis.utils.deerlab_normal import apply_model_overrides
-from deeranalysis.utils.deerlab_options import dataset_pathways, distance_axis, experiment_info, get_experiment_option, model_params_to_dict
+from deeranalysis.utils.deerlab_options import add_linked_amplitudes, dataset_pathways, distance_axis, experiment_info, get_experiment_option, link_pathways, model_params_to_dict
 
 
 def _mod_depth_links(global_model):
@@ -25,7 +25,7 @@ def _mod_depth_links(global_model):
 
 def create_Vmodel(dataset,t,r,Pmodel=None,Bmodel=dl.bg_hom3d, pathways=[1]):
     experiment = experiment_info(get_experiment_option(dataset), dataset, dataset_pathways(dataset, pathways))
-    return dl.dipolarmodel(t, r, Pmodel, Bmodel=Bmodel, experiment=experiment)
+    return link_pathways(dl.dipolarmodel(t, r, Pmodel, Bmodel=Bmodel, experiment=experiment), dataset)
 
 def build_global_model_data(datasets,*, bgmodel,linked_params,pathways,existing_overrides=None):
     r = distance_axis(1.5, 6)
@@ -151,6 +151,8 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     fit.Vexp = Vs
     fit.t = ts
     fit.pathways = [dataset_pathways(ds, pathways) for ds in datasets]
+    for i, p_ways in enumerate(fit.pathways):
+        add_linked_amplitudes(fit, p_ways, f'_{i+1}')
     fit.bg = background_func_global(ts,Vmodels,fit)
     fit.P, fit.PUncert = extract_global_P(fit)
 
@@ -158,7 +160,7 @@ def deerlab_global_fitting(datasets,linked_params,bg_model=dl.bg_hom3d, verbosit
     lam = []
     for i, p_ways in enumerate(fit.pathways):
         names = ['mod'] if len(p_ways) == 1 else [f'lam{p}' for p in p_ways]
-        lam.append(sum(getattr(fit, name if name in global_model.signature else f'{name}_{i+1}') for name in names))
+        lam.append(sum(getattr(fit, f'{name}_{i+1}' if hasattr(fit, f'{name}_{i+1}') else name) for name in names))
 
     for i in range(len(fit.stats)):
         fit.stats[i]['SNR'] = 1/fit.noiselvl[i]
@@ -238,10 +240,10 @@ def background_func_global(ts,Vmodels,fit):
                             prod *= Bmodel(t=t - reftime, **Bmodel_params)
                 else:
                     reftime = getattr(fit, f"reftime{p_id}{suffix}")
-                    if hasattr(fit, f"lam{p_id}"): # The modulation depth is globalised so it has no suffix
-                        lam = getattr(fit, f"lam{p_id}")
-                    else:
+                    if hasattr(fit, f"lam{p_id}{suffix}"):
                         lam = getattr(fit, f"lam{p_id}{suffix}")
+                    else: # The modulation depth is globalised so it has no suffix
+                        lam = getattr(fit, f"lam{p_id}")
                     if physical_model:
                         prod *= Bmodel(t=t - reftime, lam=lam, **Bmodel_params)
                     else:

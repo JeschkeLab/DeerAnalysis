@@ -1,9 +1,13 @@
+from itertools import combinations
+
 import deerlab as dl
 import plotly.graph_objs as go
 import plotly.express.colors as colors
 from plotly.subplots import make_subplots
 import numpy as np
 import xarray as xr
+
+from deeranalysis.utils.database import get_link_pathways
 
 
 def distance_axis(r_min, r_max, mode="step", step=0.025, points=100):
@@ -22,14 +26,15 @@ regparam_options = [
     {"label": "Empirical Bayesian method (EB)", "value": "eb"}
 ]
 
+#: "link" are two pathways which are equally likely, so that they have the same amplitude
 experiment_type_options = [
-    {"label": "Single Pathway", "value": "single", "deernet": "deer", "max_pathways": 1, "delays": [], 'link': None},
-    {"label": "4-pulse DEER", "value": "4pDEER", "model": "ex_4pdeer", "deernet": "deer", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "Single Pathway", "value": "single", "deernet": "deer", "max_pathways": 1, "delays": []},
+    {"label": "4-pulse DEER", "value": "4pDEER", "model": "ex_4pdeer", "deernet": "deer", "max_pathways": 4, "link": [2, 3], "delays": ['tau1', 'tau2']},
     {"label": "3-pulse DEER", "value": "3pDEER", "model": "ex_3pdeer", "max_pathways": 2, "delays": ['tau1']},
-    {"label": "5-pulse DEER", "value": "5pDEER", "model": "ex_fwd5pdeer", "max_pathways": 5, "recommended_pathways": [5], "delays": ['tau1', 'tau2', 'tau3']},
-    {"label": "RIDME", "value": "RIDME", "model": "ex_ridme", "deernet": "ridme", "max_pathways": 4, "delays": ['tau1', 'tau2']},
+    {"label": "5-pulse DEER", "value": "5pDEER", "model": "ex_fwd5pdeer", "max_pathways": 5, "recommended_pathways": [5], "link": [2, 3], "delays": ['tau1', 'tau2', 'tau3']},
+    {"label": "RIDME", "value": "RIDME", "model": "ex_ridme", "deernet": "ridme", "max_pathways": 4, "link": [2, 3], "delays": ['tau1', 'tau2']},
     {"label": "SIFTER", "value": "SIFTER", "model": "ex_sifter", "max_pathways": 3, "delays": ['tau1', 'tau2']},
-    {"label": "DQC", "value": "DQC", "model": "ex_dqc", "max_pathways": 3, "delays": ['tau1', 'tau2', 'tau3']},
+    {"label": "DQC", "value": "DQC", "model": "ex_dqc", "max_pathways": 3, "link": [2, 3], "delays": ['tau1', 'tau2', 'tau3']},
     ]
 
 #: Experiment types which DeerNet has networks for
@@ -63,6 +68,32 @@ def experiment_info(option, dataset, pathways, **kwargs):
     return getattr(dl, option['model'])(*delays, pathways=pathways, **kwargs)
 
 
+def link_pathways(model, dataset, enabled=None):
+    """
+    Give equally likely pathways, e.g. 2 and 3, a single amplitude 'lam23', if the model of a dataset has both.
+
+    By default, this depends on the setting for it.
+    """
+    pair = get_experiment_option(dataset).get('link')
+    enabled = get_link_pathways() if enabled is None else enabled
+    if not pair or not enabled or any(f'lam{p}' not in model.signature for p in pair):
+        return model
+    a, b = pair
+    model = dl.link(model, **{f'lam{a}{b}': [f'lam{a}', f'lam{b}']})
+    getattr(model, f'lam{a}{b}').set(description=f'Amplitude of pathways #{a} and #{b}')
+    return model
+
+
+def add_linked_amplitudes(fit, pathways, suffix=''):
+    """Add the amplitude of each pathway, e.g. 'lam2' and 'lam3', to a fit in which these are linked as 'lam23'."""
+    for a, b in combinations(sorted(pathways), 2):
+        for name in (f'lam{a}{b}{suffix}', f'lam{a}{b}'):  # without suffix if it is also linked between datasets
+            if hasattr(fit, name):
+                setattr(fit, f'lam{a}{suffix}', getattr(fit, name))
+                setattr(fit, f'lam{b}{suffix}', getattr(fit, name))
+                break
+
+
 def background_only_model(dataset, bg_model, pathways=None):
     """
     Model of a signal with only a background, which decays from the refocusing time of each pathway.
@@ -71,7 +102,7 @@ def background_only_model(dataset, bg_model, pathways=None):
     """
     option = get_experiment_option(dataset)
     pathways = dataset_pathways(dataset, pathways or [1, *option.get('recommended_pathways', [])])
-    model = dl.dipolarbackgroundmodel(experiment_info(option, dataset, pathways), bg_model)
+    model = link_pathways(dl.dipolarbackgroundmodel(experiment_info(option, dataset, pathways), bg_model), dataset)
     if 'model' not in option:
         model.reftime.freeze(0)  # unknown without an experiment, and can't be told apart from the signal's scale
     if 'lam' not in bg_model.signature:
@@ -726,8 +757,7 @@ def build_model_data(dataset, bg_model_name, pathways, r_range,
         if p_model is None:
             p_model = getattr(dl, p_model_name, None) if p_model_name else None
 
-        Vmodel = dl.dipolarmodel(t, r, experiment=exp_info,
-                                Bmodel=bg_model, Pmodel=p_model)
+        Vmodel = link_pathways(dl.dipolarmodel(t, r, experiment=exp_info, Bmodel=bg_model, Pmodel=p_model), dataset)
 
     return {
         'params': model_params_to_dict(Vmodel, existing_overrides),

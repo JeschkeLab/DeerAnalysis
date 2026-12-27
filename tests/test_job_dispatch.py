@@ -111,7 +111,7 @@ def test_distance_axis_setting(dataset_id):
     """The setting for single-dataset fits is used, without changing that for global fits."""
     axes = {**db.DEFAULT_DISTANCE_AXES, "single": {"mode": "points", "step": 0.025, "points": 60}}
     assert db.get_distance_axes() == db.DEFAULT_DISTANCE_AXES
-    db.save_distance_axes(axes)
+    db.save_fit_settings(axes)
     assert db.get_distance_axes() == axes
     result = run_nonparametric_fit_job({"dataset_id": dataset_id, "bg_model_option": "bg_hom3d",
                                         "distance_axis": [1.5, 8.0], "pathways_options": ["1"]})

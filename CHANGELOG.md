@@ -8,7 +8,7 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 
 ### Added
 
-- AutoFit page, which fits a dataset with non-parametric and Gaussian models and every combination of pathways, and
+- AutoFit page, which fits a dataset with non-parametric and Gaussian models and every sensible combination of pathways, and
   with DeerNet, and compares the fits that describe the data well. Each of them can be expanded to show all its results.
 - Setting for the number of CPU cores used by AutoFit and bootstrapping, on the configuration page. The default is half
   of the cores.
@@ -22,6 +22,8 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 
 - Background-only fits now use the pathways and refocusing times of the experiment. Previously, they always used a
   single pathway refocusing at time zero ([#44]).
+- Pathways 2 and 3 of 4-pulse and 5-pulse DEER, RIDME and DQC now have the same amplitude when both are selected, as they
+  are equally likely. This can be turned off on the configuration page.
 - DeerLab fits now use distance steps of 0.025 nm, and 0.05 nm for global and population fits. Previously, the distance
   range was usually divided into 100 points.
 - DeerLab 1.2 or later is now required.

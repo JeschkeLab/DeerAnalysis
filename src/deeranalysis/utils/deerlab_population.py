@@ -6,7 +6,7 @@ import numpy as np
 
 from deeranalysis.utils.deerlab_normal import apply_model_overrides
 from deeranalysis.utils.deerlab_global import create_Vmodel
-from deeranalysis.utils.deerlab_options import dataset_pathways, distance_axis, model_params_to_dict
+from deeranalysis.utils.deerlab_options import add_linked_amplitudes, dataset_pathways, distance_axis, model_params_to_dict
 
 def _create_multi_pop_model_func(model, n_pops):
     # Build new param names for n_pops populations
@@ -464,6 +464,7 @@ def deerlab_population_fitting(datasets, model=dl.dd_gauss, n_pops=2, bg_model=d
     for i in range(len(fit.stats)):
         suffix = f'_{i+1}'
         p_ways = fit.pathways[i]
+        add_linked_amplitudes(fit, p_ways, suffix)
         if len(p_ways) == 1:
             lam_i = getattr(fit, f'mod{suffix}')
         else:

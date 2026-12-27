@@ -30,7 +30,7 @@ layout = html.Div([
                        nothingFoundMessage="No datasets found"),
             dmc.Button("Run AutoFit", id="autofit-run-btn", fullWidth=True, mt="md",
                        leftSection=DashIconify(icon="mdi:magic-staff", width=20)),
-            dmc.Text("Fits non-parametric and Gaussian models with every combination of pathways, "
+            dmc.Text("Fits non-parametric and Gaussian models with every sensible combination of pathways, "
                      "and DeerNet if its models are downloaded. Shows the ones that describe the data well.", size="sm", c="dimmed", my="xs"),
             queued_jobs_panel(page_id),
         ], span=3),

@@ -8,7 +8,7 @@ import sys
 from deeranalysis.utils.logs_plugin import get_logs_api_db, set_logs_api_key
 from deeranalysis.utils.database import (
     get_appearance_settings, save_appearance_settings, get_job_settings, save_job_settings,
-    get_distance_axes, save_distance_axes, reset_settings,
+    get_distance_axes, get_link_pathways, save_fit_settings, reset_settings,
     CPU_CORES, DEFAULT_DISTANCE_AXES, DEFAULT_MAX_WORKERS, DEFAULT_MAX_CACHED_JOBS,
 )
 from deeranalysis.utils.job_tracking import prune_unsaved_jobs
@@ -64,7 +64,7 @@ layout = dmc.Container([
     
     dmc.Accordion(
         multiple=True,
-        value=["about","general","jobs","distance-axis"],
+        value=["about","general","jobs","deerlab-fits"],
         children=[
             # About / Version
             dmc.AccordionItem(
@@ -300,16 +300,26 @@ layout = dmc.Container([
             # ),
             
             dmc.AccordionItem(
-                value="distance-axis",
+                value="deerlab-fits",
                 children=[
-                    dmc.AccordionControl("Distance Axis", icon=DashIconify(icon="mdi:chart-bell-curve", width=20)),
+                    dmc.AccordionControl("DeerLab Fits", icon=DashIconify(icon="mdi:chart-bell-curve", width=20)),
                     dmc.AccordionPanel([
-                        distance_axis_input("single", "Single-dataset fits",
+                        distance_axis_input("single", "Distance axis of single-dataset fits",
                                             "For AutoFit, non-parametric and parametric fits. Smaller steps fit narrow "
                                             "distributions better."),
-                        distance_axis_input("global", "Global and population fits",
+                        distance_axis_input("global", "Distance axis of global and population fits",
                                             "Many points can make global fits very slow, especially for wide distance "
                                             "ranges."),
+                        dmc.Switch(
+                            id="config-link-pathways",
+                            label="Link pathways 2 and 3",
+                            description="Fit a single amplitude (lam23) for pathways 2 and 3 when both are selected, as "
+                                        "they are equally likely. For 4-pulse and 5-pulse DEER, RIDME and DQC. AutoFit "
+                                        "always links them.",
+                            checked=True,
+                            size="sm",
+                            mb="sm",
+                        ),
                     ]),
                 ],
             ),
@@ -488,11 +498,12 @@ clientside_callback(
     State("config-auto-save-fits", "checked"),
     State("config-max-cached-jobs", "value"),
     State("config-max-workers", "value"),
+    State("config-link-pathways", "checked"),
     *[State(i, "value") for i in DISTANCE_AXIS_IDS],
     prevent_initial_call=True
 )
 def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs_api_key,
-                       auto_save_fits, max_cached_jobs, max_workers, *distance_axes):
+                       auto_save_fits, max_cached_jobs, max_workers, link_pathways, *distance_axes):
     if n_clicks:
         try:
             if logs_url and logs_api_key:
@@ -506,7 +517,7 @@ def save_configuration(n_clicks, dark_mode, ui_scale, plot_theme, logs_url, logs
             axes = {fit: dict(axis) for fit, axis in DEFAULT_DISTANCE_AXES.items()}
             for i, value in zip(DISTANCE_AXIS_IDS, distance_axes):
                 axes[i["fit"]][i["field"]] = value or axes[i["fit"]][i["field"]]
-            save_distance_axes(axes)
+            save_fit_settings(axes, bool(link_pathways))
             prune_unsaved_jobs(max_cached)
             return "show", "Success", "Configuration saved successfully", "green", color_scheme, scale, theme
         except Exception as e:
@@ -538,13 +549,14 @@ def load_job_settings_on_page_load(*_):
 
 
 @callback(
+    Output("config-link-pathways", "checked"),
     *[Output(i, "value") for i in DISTANCE_AXIS_IDS],
     Input("config-save-btn", "id"),
     Input("config-reset-store", "data"),
 )
-def load_distance_axes_on_page_load(*_):
+def load_fit_settings_on_page_load(*_):
     axes = get_distance_axes()
-    return [axes[i["fit"]][i["field"]] for i in DISTANCE_AXIS_IDS]
+    return [get_link_pathways(), *(axes[i["fit"]][i["field"]] for i in DISTANCE_AXIS_IDS)]
 
 
 @callback(

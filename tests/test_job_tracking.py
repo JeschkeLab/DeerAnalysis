@@ -142,12 +142,12 @@ def test_max_workers_setting(temp_db):
 def test_reset_settings(temp_db):
     """All settings return to their defaults, but the login of the logs API is kept."""
     def settings():
-        return db.get_appearance_settings(), db.get_job_settings(), db.get_distance_axes()
+        return db.get_appearance_settings(), db.get_job_settings(), db.get_distance_axes(), db.get_link_pathways()
 
     defaults = settings()
     db.save_appearance_settings("dark", 1.5, "seaborn")
     db.save_job_settings(False, 5, 1)
-    db.save_distance_axes({**db.DEFAULT_DISTANCE_AXES, "global": {"mode": "points", "step": 0.1, "points": 50}})
+    db.save_fit_settings({**db.DEFAULT_DISTANCE_AXES, "global": {"mode": "points", "step": 0.1, "points": 50}}, False)
     set_logs_api_key("https://example.com", "key")
     assert all(a != b for a, b in zip(settings(), defaults))
 

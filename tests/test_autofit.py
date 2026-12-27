@@ -32,14 +32,16 @@ def bimodal():
     return autofit(make_dataset(dl.dd_gauss2(R, 2.8, 0.15, 4.0, 0.2, 0.5, 0.5)))
 
 
-@pytest.mark.parametrize("exp, n_sets", [("single", 1), ("3pDEER", 2), ("4pDEER", 8), ("5pDEER", 16)])
+@pytest.mark.parametrize("exp, n_sets", [("single", 1), ("3pDEER", 2), ("4pDEER", 4), ("5pDEER", 8), ("RIDME", 4), ("SIFTER", 4), ("DQC", 2)])
 def test_candidates(exp, n_sets):
     dataset = SimpleNamespace(attrs={"exp_type": exp})
     candidates = autofit_candidates(dataset)
     assert len(candidates) == n_sets * (len(AUTOFIT_MODELS) - 1)
-    supported = exp in ("single", "4pDEER")
+    supported = exp in ("single", "4pDEER", "RIDME")
     assert autofit_candidates(dataset, deernet=True) == candidates + [("deernet", [1])] * supported
     assert all(pathways[0] == 1 for _, pathways in candidates)
+    if exp not in ("3pDEER", "SIFTER"):
+        assert all((2 in pathways) == (3 in pathways) for _, pathways in candidates)
 
 
 @pytest.mark.parametrize("seed", range(3))
@@ -65,8 +67,8 @@ def test_bimodal_data(bimodal):
     assert names[0] == "2 Gaussians [1]"
     assert "Non-parametric [1]" in names
     assert "1 Gaussian [1]" in reasons
-    assert "lam2" in reasons["2 Gaussians [1,2]"]
-    assert len(names) + len(reasons) == 32
+    assert "lam2" in reasons["2 Gaussians [1,2,3]"]
+    assert len(names) + len(reasons) == 16
 
 
 def test_select_fits():
@@ -109,8 +111,8 @@ def test_failed_fits_are_excluded():
     del dataset.attrs["tau2"]
     progress = []
     results = autofit(dataset, workers=1, progress=lambda *args: progress.append(args))
-    assert [[counts["rejected"] for counts in args[0]] for args in progress[::32]] == [[0, 0], [8, 24]]
-    assert len(progress) == 33
+    assert [[counts["rejected"] for counts in args[0]] for args in progress[::16]] == [[0, 0], [4, 12]]
+    assert len(progress) == 17
     assert results["fits"] == [] and all("failed" in e["reason"] for e in results["excluded"])
 
 
