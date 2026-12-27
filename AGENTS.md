@@ -152,8 +152,9 @@ pytest
 
 - **Dash multi-page**: `use_pages=True`; each `pages/*.py` registers its own route. Add new pages
   there and wire the nav link in the `sidebar_content` list in [app.py](src/deeranalysis/app.py).
-- **UI**: prefer Mantine (`dmc`) components; the global theme is `components/dmc_theme.py`
-  (`da_dmctheme`). Color scheme, UI scale, and plot template are driven by `dcc.Store` +
+- **UI**: prefer Mantine (`dmc`) components; all styling is defined in
+  `components/dmc_theme.py`: colours (`COLOURS`), sizes, component defaults, plot styles and shared layouts
+  (`STYLES`). Use these instead of literal colours or repeated `style` dicts. Color scheme, UI scale, and plot template are driven by `dcc.Store` +
   callbacks, synced to appearance settings persisted in the DB.
 - **Plotting**: keep figure construction in the centralized `plotly_*` builders in
   `deerlab_options.py`. A custom `compact` Plotly template is registered in `app.py`; theme is
@@ -205,3 +206,4 @@ Repositories: [DeerAnalysis](https://github.com/JeschkeLab/DeerAnalysis) ·
 - Document each function and class with a docstring, including parameters and return values. Use Numpy style for consistency. **Be consice but clear**. Avoid unnecessary verbosity.
 - Write consice but clear code. 
 - Add unit tests for new features. Use `pytest` and aim for high coverage. Tests should be located in the `tests/` directory and follow the naming convention `test_*.py`.
+- Inline comments must only be used where they are completly necessary. They should not be standard and only used when the code is hard to read or understand. 
