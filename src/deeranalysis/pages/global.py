@@ -21,6 +21,7 @@ from deeranalysis.utils.deerlab_options import background_models, fit_to_dict,na
 from deeranalysis.utils.deerlab_global import deerlab_global_fitting, extract_global_P, build_global_model_data
 from deeranalysis.components.warnings import list_of_warnings_modal
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
+from deeranalysis.components.help_modal import with_help
 from deeranalysis.components.dmc_theme import STYLES
 
 dash.register_page(__name__)
@@ -60,14 +61,14 @@ layout = html.Div([
                                 id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
             ], style=STYLES["input_row"]),
             dmc.Space(h=10),     
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Background Model',
                 id={'type': 'bg_model', 'page': page_id},
                 data=background_models,
                 value='bg_hom3d',
                 clearable=False,
                 allowDeselect=False,
-            ),
+            ), "background_models"),
             dmc.Space(h=10), 
             fpc.pathway_input(page_id),    
             dmc.Space(h=10),

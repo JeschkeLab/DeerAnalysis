@@ -55,11 +55,16 @@ def _bootstrap_kwargs(params):
     return {}
 
 
+def _get_model(name, default):
+    """The DeerLab model with this name, or the default if no name is given. Returns None for "none"."""
+    return None if name == "none" else getattr(dl, name or default)
+
+
 def run_nonparametric_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
     r = distance_axis(*params["distance_axis"], **get_distance_axes()["single"])
     bg_model_option = params.get("bg_model_option")
-    bg_model = getattr(dl, bg_model_option, dl.bg_hom3d) if bg_model_option != "none" else None
+    bg_model = _get_model(bg_model_option, "bg_hom3d")
     pathways = [int(p) for p in (params.get("pathways_options") or [])]
     adv_options = params.get("adv_options") or {}
     model_params = params.get("model_params")
@@ -80,8 +85,8 @@ def run_parametric_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
     fit_options = params.get("fit_options") or {}
     r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["single"])
-    Bmodel = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
-    Pmodel = getattr(dl, fit_options.get("dist_model", "dd_gauss"), dl.dd_gauss)
+    Bmodel = _get_model(fit_options.get("bg_model"), "bg_hom3d")
+    Pmodel = _get_model(fit_options.get("dist_model"), "dd_gauss")
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
     model_params = params.get("model_params")
 
@@ -94,7 +99,7 @@ def run_parametric_fit_job(params):
 def run_background_fit_job(params):
     dataset, mask = _load_dataset(params["dataset_id"])
     fit_options = params.get("fit_options") or {}
-    Bmodel = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
+    Bmodel = _get_model(fit_options.get("bg_model"), "bg_hom3d")
     pathways = [int(p) for p in (fit_options.get("pathways_options") or [])]
     model_params = params.get("model_params")
 
@@ -159,9 +164,9 @@ def _population_fit_to_dict(fit, n_datasets):
 def run_population_fit_job(params):
     datasets = _load_datasets(params["dataset_ids"])
     fit_options = params.get("fit_options") or {}
-    bg_model = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
+    bg_model = _get_model(fit_options.get("bg_model"), "bg_hom3d")
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
-    dd_model = getattr(dl, fit_options.get("dd_model", "dd_gauss"), dl.dd_gauss)
+    dd_model = _get_model(fit_options.get("dd_model"), "dd_gauss")
     n_pops = fit_options.get("n_pops", 2)
     r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["global"])
     model_params = params.get("model_params")
@@ -200,7 +205,7 @@ def _global_fit_to_dict(fit, n_datasets):
 def run_global_fit_job(params):
     datasets = _load_datasets(params["dataset_ids"])
     fit_options = params.get("fit_options") or {}
-    bg_model = getattr(dl, fit_options.get("bg_model", "bg_hom3d"), dl.bg_hom3d)
+    bg_model = _get_model(fit_options.get("bg_model"), "bg_hom3d")
     pathways = [int(p) for p in fit_options.get("pathways_options", ["1"])]
     r = distance_axis(*fit_options.get("distance_axis", [2, 6]), **get_distance_axes()["global"])
     linked_params = fit_options.get("linked_params", ["pr"])

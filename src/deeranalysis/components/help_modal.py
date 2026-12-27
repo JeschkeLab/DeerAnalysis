@@ -1,9 +1,10 @@
 from functools import lru_cache
 from pathlib import Path
 import dash
-from dash import dcc, callback, Input, Output, ALL, ctx, no_update
+from dash import dcc, html, callback, Input, Output, ALL, ctx, no_update
 import dash_mantine_components as dmc
 from dash_iconify import DashIconify
+from deeranalysis.components.dmc_theme import STYLES
 
 HELP_DIR = Path(__file__).parent.parent / "assets" / "help"
 
@@ -25,9 +26,15 @@ def help_button(topic: str, **kwargs):
         size="lg", variant="default", style={'marginTop': kwargs.pop('marginTop','25px')}, **kwargs,
     )
 
+def with_help(component, topic, **kwargs):
+    """An input with a button next to it that opens the help of a topic."""
+    return html.Div([html.Div(component, style=STYLES["input_row_item"]), help_button(topic, **kwargs)],
+                    style=STYLES["input_row"])
+
 def help_modal():
     return dmc.Modal(
         id="help-modal", size="80%", opened=False,
+        styles={"title": {"fontSize": "var(--mantine-h1-font-size)", "fontWeight": 700}},
         children=dcc.Markdown(id="help-modal-content", mathjax=True,
                               link_target="_blank",
                               className="help-markdown",

@@ -5,7 +5,7 @@ from deeranalysis.utils.database import get_session, Dataset, Fit
 from deeranalysis.utils import dataarray_from_database_entry
 from deeranalysis.components.warnings import number_of_warnings_card, number_of_warnings_children
 from deeranalysis.utils.deerlab_fitwarnings import count_by_level, warnings_from_dict
-from deeranalysis.components.help_modal import help_button
+from deeranalysis.components.help_modal import help_button, with_help
 from dash import dcc, html, callback, Input, Output, State, ALL, MATCH, ctx, no_update
 import deerlab as dl
 import numpy as np
@@ -556,7 +556,7 @@ def pathway_input(page_id):
         return update_pathways(dataset_ids, selected, dataset_changed=ctx.triggered_id == dataset_id)
 
     return html.Div([
-        dmc.Tooltip(
+        with_help(dmc.Tooltip(
             dmc.CheckboxGroup(
                 id=value_id,
                 label="Pathways to include:",
@@ -565,7 +565,7 @@ def pathway_input(page_id):
                 value=['1'], # Default selected pathways
             ),
             label="Select which pathways to include in the fit.",
-            position="left", withArrow=True, transitionProps={"duration": 0}, multiline=True, w="15%"),
+            position="left", withArrow=True, transitionProps={"duration": 0}, multiline=True, w="15%"), "pathways", marginTop="0px"),
         html.Div(id=warning_id),
     ])
 

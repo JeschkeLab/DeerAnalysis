@@ -36,7 +36,7 @@ p_model_links = {
     'dd_gengauss':   'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_gengauss.html',
     'dd_skewgauss':  'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_skewgauss.html',
     'dd_wormchain':  'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_wormchain.html',
-    'dd_wormcgauss': 'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_wormcgauss.html',
+    'dd_wormgauss':  'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_wormgauss.html',
     'dd_randcoil':   'https://jeschkelab.github.io/DeerLab/_autosummary/deerlab.dd_randcoil.html',
 }
 

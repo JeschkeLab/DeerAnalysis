@@ -24,6 +24,7 @@ from deeranalysis.utils.job_tracking import create_job, get_job
 from deeranalysis.utils.deerlab_population import deerlab_population_fitting, determine_pop_P, build_population_model_data
 from deeranalysis.components.warnings import list_of_warnings_modal
 from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_to_dict
+from deeranalysis.components.help_modal import with_help
 from deeranalysis.components.dmc_theme import STYLES
 
 
@@ -73,14 +74,14 @@ layout = html.Div([
                                 id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
             ], style=STYLES["input_row"]),
             dmc.Space(h=10),     
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Background Model',
                 id={'type': 'bg_model', 'page': page_id},
                 data=background_models,
                 value='bg_hom3d',
                 clearable=False,
                 allowDeselect=False,
-            ),
+            ), "background_models"),
             dmc.Space(h=10),     
             fpc.pathway_input(page_id),
             # Small vertical space
@@ -93,14 +94,14 @@ layout = html.Div([
                 max=5,
                 step=1,
             ),
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Parametric Distance Model',
                 id={"type": "dd_model", "page": page_id},
                 data=parametric_models,
                 value='dd_gauss',
                 clearable=False,
                 allowDeselect=False,
-            ),
+            ), "distance_models"),
             dmc.Space(h=10),
             distance_slider(page_id),
             dmc.Space(h=10),

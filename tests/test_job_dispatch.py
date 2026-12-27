@@ -10,7 +10,8 @@ import deerlab as dl
 
 from deeranalysis.utils import database as db
 from deeranalysis.utils.database import Dataset, Fit
-from deeranalysis.utils.job_dispatch import run_nonparametric_fit_job, save_fit_from_job
+from deeranalysis.utils.deerlab_options import parametric_models
+from deeranalysis.utils.job_dispatch import run_nonparametric_fit_job, run_parametric_fit_job, save_fit_from_job
 from deeranalysis.utils.job_tracking import create_job, get_job
 
 
@@ -116,3 +117,15 @@ def test_distance_axis_setting(dataset_id):
     result = run_nonparametric_fit_job({"dataset_id": dataset_id, "bg_model_option": "bg_hom3d",
                                         "distance_axis": [1.5, 8.0], "pathways_options": ["1"]})
     assert len(result["r"]) == 60 and result["r"][-1] == 8
+
+
+@pytest.mark.parametrize("dist_model", [model["value"] for model in parametric_models])
+def test_parametric_models_exist(dist_model):
+    assert hasattr(dl, dist_model)
+
+
+def test_parametric_job_uses_selected_models(dataset_id):
+    fit = run_parametric_fit_job({"dataset_id": dataset_id, "fit_options": {
+        "bg_model": "none", "dist_model": "dd_wormgauss", "distance_axis": [1.5, 8.0]}})
+    fit = dl.json_loads(fit["data"])
+    assert hasattr(fit, "persistence") and not hasattr(fit, "conc")

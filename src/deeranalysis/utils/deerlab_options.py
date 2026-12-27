@@ -141,7 +141,7 @@ parametric_models = [
         {'label': 'Generalized Gaussian', 'value': 'dd_gengauss'},
         {'label': 'Skew Gaussian', 'value': 'dd_skewgauss'},
         {'label': 'Worm Chain', 'value': 'dd_wormchain'},
-        {'label': 'Gaussian Worm Chain', 'value': 'dd_wormcgauss'},
+        {'label': 'Gaussian Worm Chain', 'value': 'dd_wormgauss'},
         {'label': 'Random Coil', 'value': 'dd_randcoil'}
 ]
 

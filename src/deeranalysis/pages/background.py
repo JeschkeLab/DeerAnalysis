@@ -21,6 +21,7 @@ from deeranalysis.utils.deerlab_fitwarnings import check_fit_results, warnings_t
 
 import deeranalysis.components.fit_page_components as fpc
 from deeranalysis.components.jobs_drawer import queued_jobs_panel
+from deeranalysis.components.help_modal import with_help
 from deeranalysis.components.dmc_theme import STYLES
 
 dash.register_page(__name__)
@@ -44,14 +45,14 @@ layout = html.Div([
                                 id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
             ], style=STYLES["input_row"]),
             dmc.Space(h=10),     
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Background Model',
                 id={'type':'bg-model', 'page': page_id},
-                data=background_models,
+                data=[model for model in background_models if model['value'] != 'none'],
                 value='bg_hom3d',
                 clearable=False,
                 allowDeselect=False,
-            ),
+            ), "background_models"),
             dmc.Space(h=10),
             fpc.pathway_input(page_id),
             dmc.Space(h=10),

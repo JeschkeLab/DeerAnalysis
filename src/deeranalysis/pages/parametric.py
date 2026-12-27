@@ -24,7 +24,7 @@ from deeranalysis.components.fit_page_components import (
     fit_plot,
     dist_stats_tab,
 )
-from deeranalysis.components.help_modal import help_button
+from deeranalysis.components.help_modal import help_button, with_help
 import deeranalysis.components.fit_page_components as fpc
 from deeranalysis.components.jobs_drawer import queued_jobs_panel
 from deeranalysis.utils.job_tracking import create_job, get_job
@@ -56,19 +56,19 @@ layout = html.Div([
                                id={'type': 'open-dataset-search-btn', 'page': page_id}, size="lg", variant="default", style=STYLES["input_row_button"])
             ], style=STYLES["input_row"]),
             dmc.Space(h=10),
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Distance Model',
                 id={'type': 'dist_model', 'page': page_id},
                 data=parametric_models,
                 value='dd_gauss'
-            ),
+            ), "distance_models"),
             dmc.Space(h=10),
-            dmc.Select(
+            with_help(dmc.Select(
                 label='Background Model',
                 id={'type': 'bg_model', 'page': page_id},
                 data=background_models,
                 value='bg_hom3d'
-            ),
+            ), "background_models"),
             dmc.Space(h=10),
             fpc.pathway_input(page_id),
             dmc.Space(h=10),

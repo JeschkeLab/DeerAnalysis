@@ -17,6 +17,7 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 - The pathways offered on the fitting pages now depend on the experiment type of the selected datasets.
 - Pathway 5 is selected automatically for 5-pulse DEER, with a warning if it is deselected.
 - Pathway selection for background-only fits.
+- Help for the dipolar pathways, background models and distance models.
 
 ### Changed
 
@@ -31,6 +32,9 @@ All notable changes to DeerAnalysis since version 2026.0. The format is based on
 
 ### Fixed
 
+- The Gaussian worm chain model fitting a single Gaussian instead.
+- Parametric fits without a background using a homogeneous 3D background instead. This option is removed from the
+  background page, where it had the same problem.
 - Global and population fits failing for 5-pulse DEER and DQC datasets.
 - Global and population fits failing for some combinations of experiments, such as 4-pulse and 5-pulse DEER.
 - The model edit window failing for SIFTER, and leaving out the higher pathways of RIDME and DQC.
